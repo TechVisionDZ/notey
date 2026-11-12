@@ -76,6 +76,15 @@ data class RichTextEdit(
     val selection: RichTextSelection
 )
 
+/** Represents an inline image reference `![altText](target)` inside note content. */
+data class InlineImageRef(
+    val rawMatch: String,
+    val altText: String,
+    val target: String,
+    val startIndex: Int,
+    val endIndex: Int
+)
+
 object RichText {
 
     private const val BOLD_MARKER = "**"
@@ -138,6 +147,59 @@ object RichText {
     }
 
     private val inlineImageRegex = Regex("""!\[([^]]*)]\(([^)]+)\)""")
+
+    /**
+     * Extracts all inline image references from [content].
+     */
+    fun parseInlineImages(content: String): List<InlineImageRef> {
+        return inlineImageRegex.findAll(content).map { match ->
+            InlineImageRef(
+                rawMatch = match.value,
+                altText = match.groupValues[1].ifBlank { "Image" },
+                target = match.groupValues[2].trim(),
+                startIndex = match.range.first,
+                endIndex = match.range.last + 1
+            )
+        }.toList()
+    }
+
+    /**
+     * Resolves [target] against the list of [attachments] associated with the note.
+     * Supports stable IDs (`attachment:ID`), filenames, and file paths for backward compatibility.
+     */
+    fun resolveAttachment(target: String, attachments: List<com.techvisiondz.notey.domain.model.Attachment>): com.techvisiondz.notey.domain.model.Attachment? {
+        val cleanTarget = target.removePrefix("attachment:").removePrefix("//").removePrefix("file://")
+        return attachments.firstOrNull { att ->
+            att.id == cleanTarget ||
+            att.id == target ||
+            att.uri == cleanTarget ||
+            att.uri == target ||
+            att.name.equals(cleanTarget, ignoreCase = true)
+        }
+    }
+
+    /**
+     * Replaces inline image references to a deleted attachment with a placeholder [replacement].
+     */
+    fun removeInlineImageReference(
+        content: String,
+        attachmentId: String,
+        attachmentUri: String,
+        replacement: String? = null
+    ): String {
+        return inlineImageRegex.replace(content) { match ->
+            val alt = match.groupValues[1].ifBlank { "Image" }
+            val target = match.groupValues[2].trim()
+            val cleanTarget = target.removePrefix("attachment:").removePrefix("//")
+            val cleanUri = target.removePrefix("file://")
+
+            if (target == attachmentId || cleanTarget == attachmentId || target == attachmentUri || cleanUri == attachmentUri) {
+                replacement ?: "[Deleted image: $alt]"
+            } else {
+                match.value
+            }
+        }
+    }
 
     /**
      * Converts stored markup into readable text for previews (for example the

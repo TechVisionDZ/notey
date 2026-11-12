@@ -195,6 +195,18 @@ class NoteEditorViewModel(
 
     fun deleteAttachment(attachmentId: String) {
         val uc = attachmentUseCases ?: return
+        val state = _uiState.value
+        val attachment = state.attachments.firstOrNull { it.id == attachmentId }
+        val uri = attachment?.uri ?: ""
+        val newContent = RichText.removeInlineImageReference(
+            content = state.content,
+            attachmentId = attachmentId,
+            attachmentUri = uri,
+            replacement = "[Deleted image: ${attachment?.name ?: "Image"}]"
+        )
+        if (newContent != state.content) {
+            onContentChange(newContent)
+        }
         viewModelScope.launch {
             runCatching {
                 uc.deleteAttachment(attachmentId)
@@ -207,7 +219,7 @@ class NoteEditorViewModel(
     fun insertInlineImage(attachment: Attachment) {
         val state = _uiState.value
         val altText = attachment.name.ifBlank { "Image" }
-        val imageMarkdown = "![${altText}](${attachment.uri})\n"
+        val imageMarkdown = "![${altText}](attachment:${attachment.id})\n"
         val start = state.contentSelection.normalizedStart.coerceIn(0, state.content.length)
         val before = state.content.substring(0, start)
         val after = state.content.substring(start)

@@ -476,6 +476,99 @@ fun NoteEditorScreen(
                     shape = MaterialTheme.shapes.medium
                 )
 
+                val inlineImages = remember(uiState.content, uiState.attachments) {
+                    RichText.parseInlineImages(uiState.content)
+                }
+                if (inlineImages.isNotEmpty()) {
+                    Text(
+                        text = "Inline Images",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        inlineImages.forEach { ref ->
+                            val resolved = RichText.resolveAttachment(ref.target, uiState.attachments)
+                            val fileExists = resolved != null && File(resolved.uri).exists()
+
+                            Surface(
+                                modifier = Modifier
+                                    .width(140.dp)
+                                    .height(110.dp)
+                                    .then(
+                                        if (resolved != null && fileExists) {
+                                            Modifier.clickable {
+                                                val idx = imageAttachments.indexOfFirst { it.id == resolved.id }
+                                                if (idx != -1) viewingImageIndex = idx
+                                            }
+                                        } else Modifier
+                                    ),
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (fileExists) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                                tonalElevation = 2.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        if (resolved != null && fileExists) {
+                                            val bitmap = remember(resolved.uri) {
+                                                decodeSampledBitmapFromFile(resolved.uri, 240, 200)
+                                            }
+                                            if (bitmap != null) {
+                                                Image(
+                                                    bitmap = bitmap.asImageBitmap(),
+                                                    contentDescription = ref.altText,
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .padding(bottom = 2.dp)
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.Image,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(32.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Text(
+                                                text = ref.altText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.BrokenImage,
+                                                contentDescription = "Missing inline image",
+                                                modifier = Modifier.size(32.dp),
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                            Text(
+                                                text = "Missing: ${ref.altText}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 val blocks = remember(uiState.content) { RichText.parseBlocks(uiState.content) }
                 if (blocks.any { it.type == BlockType.CHECKLIST }) {
                     Text(

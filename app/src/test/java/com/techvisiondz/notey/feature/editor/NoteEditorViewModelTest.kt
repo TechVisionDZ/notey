@@ -363,6 +363,6 @@ class NoteEditorViewModelTest {
         )
 
         viewModel.insertInlineImage(attachment)
-        assertTrue(viewModel.uiState.value.content.contains("![image.png](/path/to/image.png)"))
+        assertTrue(viewModel.uiState.value.content.contains("![image.png](attachment:${attachment.id})"))
     }
 }

@@ -112,4 +112,47 @@ class RichTextTest {
         val plain = RichText.toPlainText(content)
         assertEquals("Here is an image: [Image: photo.jpg]", plain)
     }
+
+    @Test
+    fun `parseInlineImages extracts references and resolveAttachment matches stable IDs and paths`() {
+        val content = "Text\n![Sunset](attachment:123-abc)\n![Legacy](/files/photo.jpg)"
+        val refs = RichText.parseInlineImages(content)
+        assertEquals(2, refs.size)
+        assertEquals("Sunset", refs[0].altText)
+        assertEquals("attachment:123-abc", refs[0].target)
+
+        val attachments = listOf(
+            com.techvisiondz.notey.domain.model.Attachment(
+                id = "123-abc",
+                noteId = "note-1",
+                uri = "/files/photo1.jpg",
+                name = "Sunset",
+                mimeType = "image/jpeg",
+                sizeBytes = 100L,
+                type = com.techvisiondz.notey.domain.model.AttachmentType.IMAGE
+            ),
+            com.techvisiondz.notey.domain.model.Attachment(
+                id = "456-def",
+                noteId = "note-1",
+                uri = "/files/photo.jpg",
+                name = "Legacy",
+                mimeType = "image/jpeg",
+                sizeBytes = 200L,
+                type = com.techvisiondz.notey.domain.model.AttachmentType.IMAGE
+            )
+        )
+
+        val resolved1 = RichText.resolveAttachment(refs[0].target, attachments)
+        assertEquals("123-abc", resolved1?.id)
+
+        val resolved2 = RichText.resolveAttachment(refs[1].target, attachments)
+        assertEquals("456-def", resolved2?.id)
+    }
+
+    @Test
+    fun `removeInlineImageReference replaces deleted attachment reference and preserves surrounding text`() {
+        val content = "Line 1\n![Photo](attachment:123-abc)\nLine 3"
+        val updated = RichText.removeInlineImageReference(content, "123-abc", "/files/photo.jpg", "[Deleted image: Photo]")
+        assertEquals("Line 1\n[Deleted image: Photo]\nLine 3", updated)
+    }
 }
