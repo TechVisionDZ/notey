@@ -1,8 +1,11 @@
 package com.techvisiondz.notey.feature.editor
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.techvisiondz.notey.domain.model.Attachment
+import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.Tag
@@ -10,6 +13,7 @@ import com.techvisiondz.notey.domain.richtext.InlineStyle
 import com.techvisiondz.notey.domain.richtext.RichText
 import com.techvisiondz.notey.domain.richtext.RichTextEdit
 import com.techvisiondz.notey.domain.richtext.RichTextSelection
+import com.techvisiondz.notey.domain.usecase.AttachmentUseCases
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
 import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.ui.toUserMessage
@@ -20,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 data class NoteEditorUiState(
     val noteId: String? = null,
@@ -30,6 +35,7 @@ data class NoteEditorUiState(
     val folders: List<Folder> = emptyList(),
     val tags: List<Tag> = emptyList(),
     val selectedTagIds: Set<String> = emptySet(),
+    val attachments: List<Attachment> = emptyList(),
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
@@ -38,7 +44,7 @@ data class NoteEditorUiState(
     val errorMessage: String? = null
 ) {
     val canSave: Boolean
-        get() = !isLoading && !isSaving && !isMissing && (title.isNotBlank() || content.isNotBlank())
+        get() = !isLoading && !isSaving && !isMissing && (title.isNotBlank() || content.isNotBlank() || attachments.isNotEmpty())
 
     val folderName: String?
         get() = folders.firstOrNull { it.id == folderId }?.name
@@ -46,7 +52,8 @@ data class NoteEditorUiState(
 
 class NoteEditorViewModel(
     private val useCases: NoteUseCases,
-    private val organizationUseCases: OrganizationUseCases
+    private val organizationUseCases: OrganizationUseCases,
+    private val attachmentUseCases: AttachmentUseCases? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NoteEditorUiState())
@@ -57,6 +64,7 @@ class NoteEditorViewModel(
     private var originalTagIds: Set<String>? = null
     private var loadJob: Job? = null
     private var tagsJob: Job? = null
+    private var attachmentsJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -82,6 +90,7 @@ class NoteEditorViewModel(
     fun start(noteId: String?) {
         loadJob?.cancel()
         tagsJob?.cancel()
+        attachmentsJob?.cancel()
         originalNote = null
         originalFolderId = null
         originalTagIds = null
@@ -91,7 +100,8 @@ class NoteEditorViewModel(
             originalTagIds = emptySet()
             _uiState.value = NoteEditorUiState(
                 folders = current.folders,
-                tags = current.tags
+                tags = current.tags,
+                attachments = emptyList()
             )
             return
         }
@@ -129,6 +139,7 @@ class NoteEditorViewModel(
                             isLoading = false
                         )
                         observeNoteTags(note.id)
+                        observeNoteAttachments(note.id)
                     }
                 }
                 .onFailure { throwable ->
@@ -139,6 +150,57 @@ class NoteEditorViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    private fun observeNoteAttachments(noteId: String) {
+        attachmentsJob?.cancel()
+        val uc = attachmentUseCases ?: return
+        attachmentsJob = viewModelScope.launch {
+            uc.observeAttachments(noteId)
+                .catch { throwable -> reportError(throwable) }
+                .collect { attachments ->
+                    _uiState.update { it.copy(attachments = attachments) }
+                }
+        }
+    }
+
+    fun addAttachment(uri: Uri, type: AttachmentType) {
+        val uc = attachmentUseCases ?: return
+        viewModelScope.launch {
+            var currentNoteId = _uiState.value.noteId
+            if (currentNoteId == null) {
+                currentNoteId = UUID.randomUUID().toString()
+                val state = _uiState.value
+                runCatching {
+                    useCases.saveNote(
+                        Note(
+                            id = currentNoteId,
+                            title = state.title,
+                            content = state.content,
+                            folderId = state.folderId
+                        )
+                    )
+                }
+                _uiState.update { it.copy(noteId = currentNoteId) }
+                observeNoteAttachments(currentNoteId)
+            }
+            runCatching {
+                uc.addAttachment(currentNoteId, uri, type)
+            }.onFailure { throwable ->
+                reportError(throwable)
+            }
+        }
+    }
+
+    fun deleteAttachment(attachmentId: String) {
+        val uc = attachmentUseCases ?: return
+        viewModelScope.launch {
+            runCatching {
+                uc.deleteAttachment(attachmentId)
+            }.onFailure { throwable ->
+                reportError(throwable)
+            }
         }
     }
 
@@ -275,7 +337,7 @@ class NoteEditorViewModel(
         val state = _uiState.value
         if (state.isSaving || state.isLoading || state.isMissing) return
 
-        if (state.title.isBlank() && state.content.isBlank()) {
+        if (state.title.isBlank() && state.content.isBlank() && state.attachments.isEmpty()) {
             _uiState.update {
                 it.copy(errorMessage = "A note needs a title or some content.")
             }
@@ -293,8 +355,21 @@ class NoteEditorViewModel(
                     organizationUseCases.setNoteTags(created.id, state.selectedTagIds)
                     true
                 } else {
-                    if (!useCases.updateNote(state.noteId, state.title, state.content)) {
-                        return@runCatching false
+                    if (originalNote == null) {
+                        if (!useCases.updateNote(state.noteId, state.title, state.content)) {
+                            useCases.saveNote(
+                                Note(
+                                    id = state.noteId,
+                                    title = state.title,
+                                    content = state.content,
+                                    folderId = state.folderId
+                                )
+                            )
+                        }
+                    } else {
+                        if (!useCases.updateNote(state.noteId, state.title, state.content)) {
+                            return@runCatching false
+                        }
                     }
                     organizationUseCases.assignNoteFolder(state.noteId, state.folderId)
                     organizationUseCases.setNoteTags(state.noteId, state.selectedTagIds)
@@ -370,7 +445,8 @@ class NoteEditorViewModel(
             title.isNotBlank() ||
                 content.isNotBlank() ||
                 folderId != null ||
-                tagIds.isNotEmpty()
+                tagIds.isNotEmpty() ||
+                _uiState.value.attachments.isNotEmpty()
         } else {
             title != original.title ||
                 content != original.content ||
@@ -386,13 +462,14 @@ class NoteEditorViewModel(
     companion object {
         fun factory(
             useCases: NoteUseCases,
-            organizationUseCases: OrganizationUseCases
+            organizationUseCases: OrganizationUseCases,
+            attachmentUseCases: AttachmentUseCases? = null
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     require(modelClass.isAssignableFrom(NoteEditorViewModel::class.java))
-                    return NoteEditorViewModel(useCases, organizationUseCases) as T
+                    return NoteEditorViewModel(useCases, organizationUseCases, attachmentUseCases) as T
                 }
             }
     }

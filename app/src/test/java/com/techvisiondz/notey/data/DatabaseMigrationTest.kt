@@ -5,10 +5,10 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.techvisiondz.notey.data.local.NoteyDatabase
-import com.techvisiondz.notey.domain.model.Folder
-import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
 import com.techvisiondz.notey.data.repository.OrganizationRepositoryImpl
+import com.techvisiondz.notey.domain.model.Folder
+import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.repository.NoteRepository
 import com.techvisiondz.notey.domain.repository.OrganizationRepository
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Builds a real Phase 2 (version 1) database, upgrades it through the Room
- * migration, and verifies that existing notes survive and become unfiled.
+ * Verifies that database migrations preserve existing data correctly.
  */
 @RunWith(RobolectricTestRunner::class)
 class DatabaseMigrationTest {
@@ -47,7 +46,7 @@ class DatabaseMigrationTest {
         createVersion1Database()
 
         val database = Room.databaseBuilder(context, NoteyDatabase::class.java, DATABASE_NAME)
-            .addMigrations(NoteyDatabase.MIGRATION_1_2)
+            .addMigrations(NoteyDatabase.MIGRATION_1_2, NoteyDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
@@ -115,9 +114,49 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun `migration from 2 to 3 adds attachments table and preserves notes`() = runBlocking {
+        createVersion1Database()
+
+        val v2Db = Room.databaseBuilder(context, NoteyDatabase::class.java, DATABASE_NAME)
+            .addMigrations(NoteyDatabase.MIGRATION_1_2, NoteyDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+        v2Db.noteDao().getNoteById("legacy")
+        v2Db.close()
+
+        val v3Db = Room.databaseBuilder(context, NoteyDatabase::class.java, DATABASE_NAME)
+            .addMigrations(NoteyDatabase.MIGRATION_1_2, NoteyDatabase.MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val note = v3Db.noteDao().getNoteById("legacy")
+            assertEquals("Existing note", note?.title)
+
+            v3Db.attachmentDao().insertAttachment(
+                com.techvisiondz.notey.data.local.AttachmentEntity(
+                    id = "att-1",
+                    noteId = "legacy",
+                    uri = "/fake/path.jpg",
+                    name = "photo.jpg",
+                    mimeType = "image/jpeg",
+                    sizeBytes = 1024L,
+                    type = "IMAGE",
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            val attachments = v3Db.attachmentDao().getAttachmentsForNote("legacy")
+            assertEquals(1, attachments.size)
+            assertEquals("photo.jpg", attachments.single().name)
+        } finally {
+            v3Db.close()
+        }
+    }
+
     private fun openWithMigration(): NoteyDatabase =
         Room.databaseBuilder(context, NoteyDatabase::class.java, DATABASE_NAME)
-            .addMigrations(NoteyDatabase.MIGRATION_1_2)
+            .addMigrations(NoteyDatabase.MIGRATION_1_2, NoteyDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 

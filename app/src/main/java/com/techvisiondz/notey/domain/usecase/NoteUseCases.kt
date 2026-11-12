@@ -12,6 +12,7 @@ class NoteUseCases(repository: NoteRepository) {
     val getNote = GetNoteUseCase(repository)
     val createNote = CreateNoteUseCase(repository)
     val updateNote = UpdateNoteUseCase(repository)
+    val saveNote = SaveNoteUseCase(repository)
     val moveToTrash = MoveNoteToTrashUseCase(repository)
     val restoreNote = RestoreNoteUseCase(repository)
     val permanentlyDeleteNote = PermanentlyDeleteNoteUseCase(repository)

@@ -27,7 +27,11 @@ fun NoteyApp(container: AppContainer) {
         HomeViewModel.factory(container.noteUseCases, container.organizationUseCases)
     }
     val editorFactory = remember(container) {
-        NoteEditorViewModel.factory(container.noteUseCases, container.organizationUseCases)
+        NoteEditorViewModel.factory(
+            container.noteUseCases,
+            container.organizationUseCases,
+            container.attachmentUseCases
+        )
     }
     val homeViewModel: HomeViewModel = viewModel(factory = homeFactory)
     val editorViewModel: NoteEditorViewModel = viewModel(factory = editorFactory)

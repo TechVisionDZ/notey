@@ -8,24 +8,26 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [NoteEntity::class, FolderEntity::class, TagEntity::class, NoteTagCrossRef::class],
-    version = 2,
+    entities = [
+        NoteEntity::class,
+        FolderEntity::class,
+        TagEntity::class,
+        NoteTagCrossRef::class,
+        AttachmentEntity::class
+    ],
+    version = 3,
     exportSchema = false
 )
 abstract class NoteyDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun folderDao(): FolderDao
     abstract fun tagDao(): TagDao
+    abstract fun attachmentDao(): AttachmentDao
 
     companion object {
         @Volatile
         private var INSTANCE: NoteyDatabase? = null
 
-        /**
-         * Adds folders, tags and the note/tag join table without touching
-         * existing note rows. New columns are nullable so every Phase 2 note
-         * remains valid and unfiled after upgrading.
-         */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `notes` ADD COLUMN `folderId` TEXT")
@@ -83,6 +85,31 @@ abstract class NoteyDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `attachments` (
+                        `id` TEXT NOT NULL,
+                        `noteId` TEXT NOT NULL,
+                        `uri` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `mimeType` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_attachments_noteId` ON `attachments` (`noteId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): NoteyDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -90,7 +117,7 @@ abstract class NoteyDatabase : RoomDatabase() {
                     NoteyDatabase::class.java,
                     "notey_database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }
