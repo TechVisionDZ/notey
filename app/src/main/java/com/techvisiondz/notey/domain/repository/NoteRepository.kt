@@ -25,6 +25,17 @@ interface NoteRepository {
     /** Search restricted to the section represented by [filter]. */
     fun searchNotes(query: String, filter: NoteFilter): Flow<List<Note>>
 
+    /**
+     * Reactive list for the home screen, combining section, text, folder and
+     * tag filters. A null folder/tag disables that dimension.
+     */
+    fun observeNotes(
+        query: String,
+        filter: NoteFilter,
+        folderId: String?,
+        tagId: String?
+    ): Flow<List<Note>>
+
     suspend fun getNoteById(id: String): Note?
     suspend fun saveNote(note: Note)
     suspend fun updateNote(note: Note)

@@ -11,7 +11,8 @@ fun testNote(
     isPinned: Boolean = false,
     isArchived: Boolean = false,
     isFavorite: Boolean = false,
-    isDeleted: Boolean = false
+    isDeleted: Boolean = false,
+    folderId: String? = null
 ): Note = Note(
     id = id,
     title = title,
@@ -21,5 +22,6 @@ fun testNote(
     isPinned = isPinned,
     isArchived = isArchived,
     isFavorite = isFavorite,
-    isDeleted = isDeleted
+    isDeleted = isDeleted,
+    folderId = folderId
 )

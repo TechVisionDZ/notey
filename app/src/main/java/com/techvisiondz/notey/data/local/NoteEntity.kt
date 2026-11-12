@@ -18,7 +18,8 @@ import com.techvisiondz.notey.domain.model.Note
         Index(value = ["isDeleted"]),
         Index(value = ["isArchived"]),
         Index(value = ["isFavorite"]),
-        Index(value = ["updatedAt"])
+        Index(value = ["updatedAt"]),
+        Index(value = ["folderId"])
     ]
 )
 data class NoteEntity(
@@ -31,7 +32,8 @@ data class NoteEntity(
     val isPinned: Boolean,
     val isArchived: Boolean,
     val isFavorite: Boolean,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    val folderId: String? = null
 )
 
 fun NoteEntity.toDomain(): Note = Note(
@@ -43,7 +45,8 @@ fun NoteEntity.toDomain(): Note = Note(
     isPinned = isPinned,
     isArchived = isArchived,
     isFavorite = isFavorite,
-    isDeleted = isDeleted
+    isDeleted = isDeleted,
+    folderId = folderId
 )
 
 fun Note.toEntity(): NoteEntity = NoteEntity(
@@ -55,5 +58,6 @@ fun Note.toEntity(): NoteEntity = NoteEntity(
     isPinned = isPinned,
     isArchived = isArchived,
     isFavorite = isFavorite,
-    isDeleted = isDeleted
+    isDeleted = isDeleted,
+    folderId = folderId
 )

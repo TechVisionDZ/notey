@@ -18,5 +18,7 @@ data class Note(
     val isPinned: Boolean = false,
     val isArchived: Boolean = false,
     val isFavorite: Boolean = false,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    /** The containing folder, or null when the note is unfiled. */
+    val folderId: String? = null
 )

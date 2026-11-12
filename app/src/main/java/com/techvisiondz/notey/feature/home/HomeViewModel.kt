@@ -3,9 +3,12 @@ package com.techvisiondz.notey.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.Tag
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
+import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.ui.toUserMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +25,10 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val searchQuery: String = "",
     val currentFilter: NoteFilter = NoteFilter.ALL,
+    val selectedFolderId: String? = null,
+    val selectedTagId: String? = null,
+    val folders: List<Folder> = emptyList(),
+    val tags: List<Tag> = emptyList(),
     val notes: List<Note> = emptyList(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
@@ -29,17 +36,32 @@ data class HomeUiState(
 )
 
 class HomeViewModel(
-    private val useCases: NoteUseCases
+    private val useCases: NoteUseCases,
+    private val organizationUseCases: OrganizationUseCases
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val currentFilter = MutableStateFlow(NoteFilter.ALL)
+    private val selectedFolderId = MutableStateFlow<String?>(null)
+    private val selectedTagId = MutableStateFlow<String?>(null)
     private val refreshTrigger = MutableStateFlow(0)
     private val error = MutableStateFlow<UiError?>(null)
+
+    private data class Selection(
+        val query: String = "",
+        val filter: NoteFilter = NoteFilter.ALL,
+        val folderId: String? = null,
+        val tagId: String? = null
+    )
 
     private data class NotesSnapshot(
         val notes: List<Note> = emptyList(),
         val isLoading: Boolean = true
+    )
+
+    private data class OrganizationSnapshot(
+        val folders: List<Folder> = emptyList(),
+        val tags: List<Tag> = emptyList()
     )
 
     private data class UiError(
@@ -47,14 +69,24 @@ class HomeViewModel(
         val canRetry: Boolean
     )
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val notesSnapshot = combine(
+    private val selection = combine(
         searchQuery,
         currentFilter,
-        refreshTrigger
-    ) { query, filter, _ -> query to filter }
-        .flatMapLatest { (query, filter) ->
-            useCases.observeNotes(query, filter)
+        selectedFolderId,
+        selectedTagId
+    ) { query, filter, folderId, tagId ->
+        Selection(query = query, filter = filter, folderId = folderId, tagId = tagId)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val notesSnapshot = combine(selection, refreshTrigger) { current, _ -> current }
+        .flatMapLatest { selected ->
+            useCases.observeNotes(
+                selected.query,
+                selected.filter,
+                selected.folderId,
+                selected.tagId
+            )
                 .map { notes -> NotesSnapshot(notes = notes, isLoading = false) }
                 .onStart { emit(NotesSnapshot(isLoading = true)) }
                 .catch { throwable ->
@@ -71,15 +103,40 @@ class HomeViewModel(
             initialValue = NotesSnapshot()
         )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val organizationSnapshot = refreshTrigger
+        .flatMapLatest {
+            combine(
+                organizationUseCases.observeFolders(),
+                organizationUseCases.observeTags()
+            ) { folders, tags -> OrganizationSnapshot(folders = folders, tags = tags) }
+                .catch { throwable ->
+                    error.value = UiError(
+                        message = throwable.toUserMessage(),
+                        canRetry = true
+                    )
+                    emit(OrganizationSnapshot())
+                }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = OrganizationSnapshot()
+        )
+
     val uiState: StateFlow<HomeUiState> = combine(
-        searchQuery,
-        currentFilter,
+        selection,
         notesSnapshot,
+        organizationSnapshot,
         error
-    ) { query, filter, snapshot, uiError ->
+    ) { selected, snapshot, organization, uiError ->
         HomeUiState(
-            searchQuery = query,
-            currentFilter = filter,
+            searchQuery = selected.query,
+            currentFilter = selected.filter,
+            selectedFolderId = selected.folderId,
+            selectedTagId = selected.tagId,
+            folders = organization.folders,
+            tags = organization.tags,
             notes = snapshot.notes,
             isLoading = snapshot.isLoading,
             errorMessage = uiError?.message,
@@ -101,6 +158,40 @@ class HomeViewModel(
 
     fun setFilter(filter: NoteFilter) {
         currentFilter.value = filter
+    }
+
+    fun selectFolder(folderId: String?) {
+        selectedFolderId.value = folderId
+    }
+
+    fun selectTag(tagId: String?) {
+        selectedTagId.value = tagId
+    }
+
+    fun createFolder(name: String) = performAction {
+        organizationUseCases.createFolder(name)
+    }
+
+    fun renameFolder(id: String, name: String) = performAction {
+        organizationUseCases.renameFolder(id, name)
+    }
+
+    fun deleteFolder(id: String) = performAction {
+        organizationUseCases.deleteFolder(id)
+        if (selectedFolderId.value == id) selectedFolderId.value = null
+    }
+
+    fun createTag(name: String) = performAction {
+        organizationUseCases.createTag(name)
+    }
+
+    fun renameTag(id: String, name: String) = performAction {
+        organizationUseCases.renameTag(id, name)
+    }
+
+    fun deleteTag(id: String) = performAction {
+        organizationUseCases.deleteTag(id)
+        if (selectedTagId.value == id) selectedTagId.value = null
     }
 
     fun moveToTrash(id: String) = performAction {
@@ -155,12 +246,15 @@ class HomeViewModel(
     companion object {
         private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-        fun factory(useCases: NoteUseCases): ViewModelProvider.Factory =
+        fun factory(
+            useCases: NoteUseCases,
+            organizationUseCases: OrganizationUseCases
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     require(modelClass.isAssignableFrom(HomeViewModel::class.java))
-                    return HomeViewModel(useCases) as T
+                    return HomeViewModel(useCases, organizationUseCases) as T
                 }
             }
     }

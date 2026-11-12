@@ -45,6 +45,19 @@ class NoteRepositoryImpl(
         return results.mapToDomain()
     }
 
+    override fun observeNotes(
+        query: String,
+        filter: NoteFilter,
+        folderId: String?,
+        tagId: String?
+    ): Flow<List<Note>> =
+        noteDao.observeOrganizedNotes(
+            section = filter.section,
+            query = query.trim(),
+            folderId = folderId,
+            tagId = tagId
+        ).mapToDomain()
+
     override suspend fun getNoteById(id: String): Note? = withContext(ioDispatcher) {
         noteDao.getNoteById(id)?.toDomain()
     }
@@ -89,3 +102,11 @@ class NoteRepositoryImpl(
         map { entities -> entities.map { it.toDomain() } }
             .flowOn(ioDispatcher)
 }
+
+private val NoteFilter.section: Int
+    get() = when (this) {
+        NoteFilter.ALL -> 0
+        NoteFilter.FAVORITES -> 1
+        NoteFilter.ARCHIVED -> 2
+        NoteFilter.TRASH -> 3
+    }

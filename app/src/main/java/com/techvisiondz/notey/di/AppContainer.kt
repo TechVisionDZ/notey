@@ -3,8 +3,11 @@ package com.techvisiondz.notey.di
 import android.content.Context
 import com.techvisiondz.notey.data.local.NoteyDatabase
 import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
+import com.techvisiondz.notey.data.repository.OrganizationRepositoryImpl
 import com.techvisiondz.notey.domain.repository.NoteRepository
+import com.techvisiondz.notey.domain.repository.OrganizationRepository
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
+import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 
 /**
  * Manual dependency container for this small, local-first app.
@@ -23,7 +26,15 @@ class AppContainer(context: Context) {
         NoteRepositoryImpl(database.noteDao())
     }
 
+    private val organizationRepository: OrganizationRepository by lazy {
+        OrganizationRepositoryImpl(database)
+    }
+
     val noteUseCases: NoteUseCases by lazy {
         NoteUseCases(noteRepository)
+    }
+
+    val organizationUseCases: OrganizationUseCases by lazy {
+        OrganizationUseCases(organizationRepository)
     }
 }

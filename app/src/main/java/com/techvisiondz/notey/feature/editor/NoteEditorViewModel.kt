@@ -3,13 +3,17 @@ package com.techvisiondz.notey.feature.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
+import com.techvisiondz.notey.domain.model.Tag
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
+import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.ui.toUserMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -17,6 +21,10 @@ data class NoteEditorUiState(
     val noteId: String? = null,
     val title: String = "",
     val content: String = "",
+    val folderId: String? = null,
+    val folders: List<Folder> = emptyList(),
+    val tags: List<Tag> = emptyList(),
+    val selectedTagIds: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
@@ -26,17 +34,41 @@ data class NoteEditorUiState(
 ) {
     val canSave: Boolean
         get() = !isLoading && !isSaving && !isMissing && (title.isNotBlank() || content.isNotBlank())
+
+    val folderName: String?
+        get() = folders.firstOrNull { it.id == folderId }?.name
 }
 
 class NoteEditorViewModel(
-    private val useCases: NoteUseCases
+    private val useCases: NoteUseCases,
+    private val organizationUseCases: OrganizationUseCases
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NoteEditorUiState())
     val uiState: StateFlow<NoteEditorUiState> = _uiState.asStateFlow()
 
     private var originalNote: Note? = null
+    private var originalFolderId: String? = null
+    private var originalTagIds: Set<String>? = null
     private var loadJob: Job? = null
+    private var tagsJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            organizationUseCases.observeFolders()
+                .catch { throwable -> reportError(throwable) }
+                .collect { folders ->
+                    _uiState.update { it.copy(folders = folders) }
+                }
+        }
+        viewModelScope.launch {
+            organizationUseCases.observeTags()
+                .catch { throwable -> reportError(throwable) }
+                .collect { tags ->
+                    _uiState.update { it.copy(tags = tags) }
+                }
+        }
+    }
 
     /**
      * Prepares the editor for [noteId], or for a new note when it is null.
@@ -44,32 +76,53 @@ class NoteEditorViewModel(
      */
     fun start(noteId: String?) {
         loadJob?.cancel()
+        tagsJob?.cancel()
         originalNote = null
+        originalFolderId = null
+        originalTagIds = null
 
+        val current = _uiState.value
         if (noteId == null) {
-            _uiState.value = NoteEditorUiState()
+            originalTagIds = emptySet()
+            _uiState.value = NoteEditorUiState(
+                folders = current.folders,
+                tags = current.tags
+            )
             return
         }
 
-        _uiState.value = NoteEditorUiState(noteId = noteId, isLoading = true)
+        _uiState.value = NoteEditorUiState(
+            noteId = noteId,
+            folders = current.folders,
+            tags = current.tags,
+            isLoading = true
+        )
         loadJob = viewModelScope.launch {
             runCatching { useCases.getNote(noteId) }
                 .onSuccess { note ->
+                    val latest = _uiState.value
                     if (note == null) {
                         _uiState.value = NoteEditorUiState(
                             noteId = noteId,
+                            folders = latest.folders,
+                            tags = latest.tags,
                             isLoading = false,
                             isMissing = true,
                             errorMessage = "This note no longer exists."
                         )
                     } else {
                         originalNote = note
+                        originalFolderId = note.folderId
                         _uiState.value = NoteEditorUiState(
                             noteId = note.id,
                             title = note.title,
                             content = note.content,
+                            folderId = note.folderId,
+                            folders = latest.folders,
+                            tags = latest.tags,
                             isLoading = false
                         )
+                        observeNoteTags(note.id)
                     }
                 }
                 .onFailure { throwable ->
@@ -87,7 +140,12 @@ class NoteEditorViewModel(
         _uiState.update {
             it.copy(
                 title = title,
-                hasChanges = hasChanges(title, it.content)
+                hasChanges = hasChanges(
+                    title = title,
+                    content = it.content,
+                    folderId = it.folderId,
+                    tagIds = it.selectedTagIds
+                )
             )
         }
     }
@@ -96,7 +154,45 @@ class NoteEditorViewModel(
         _uiState.update {
             it.copy(
                 content = content,
-                hasChanges = hasChanges(it.title, content)
+                hasChanges = hasChanges(
+                    title = it.title,
+                    content = content,
+                    folderId = it.folderId,
+                    tagIds = it.selectedTagIds
+                )
+            )
+        }
+    }
+
+    fun onFolderSelected(folderId: String?) {
+        _uiState.update {
+            it.copy(
+                folderId = folderId,
+                hasChanges = hasChanges(
+                    title = it.title,
+                    content = it.content,
+                    folderId = folderId,
+                    tagIds = it.selectedTagIds
+                )
+            )
+        }
+    }
+
+    fun toggleTag(tagId: String) {
+        _uiState.update {
+            val updated = if (tagId in it.selectedTagIds) {
+                it.selectedTagIds - tagId
+            } else {
+                it.selectedTagIds + tagId
+            }
+            it.copy(
+                selectedTagIds = updated,
+                hasChanges = hasChanges(
+                    title = it.title,
+                    content = it.content,
+                    folderId = it.folderId,
+                    tagIds = updated
+                )
             )
         }
     }
@@ -117,9 +213,18 @@ class NoteEditorViewModel(
 
             val result = runCatching {
                 if (state.noteId == null) {
-                    useCases.createNote(state.title, state.content) != null
+                    val created = useCases.createNote(state.title, state.content)
+                        ?: return@runCatching false
+                    organizationUseCases.assignNoteFolder(created.id, state.folderId)
+                    organizationUseCases.setNoteTags(created.id, state.selectedTagIds)
+                    true
                 } else {
-                    useCases.updateNote(state.noteId, state.title, state.content)
+                    if (!useCases.updateNote(state.noteId, state.title, state.content)) {
+                        return@runCatching false
+                    }
+                    organizationUseCases.assignNoteFolder(state.noteId, state.folderId)
+                    organizationUseCases.setNoteTags(state.noteId, state.selectedTagIds)
+                    true
                 }
             }
 
@@ -157,22 +262,63 @@ class NoteEditorViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
-    private fun hasChanges(title: String, content: String): Boolean {
-        val original = originalNote
-        return if (original == null) {
-            title.isNotBlank() || content.isNotBlank()
-        } else {
-            title != original.title || content != original.content
+    private fun observeNoteTags(noteId: String) {
+        tagsJob?.cancel()
+        tagsJob = viewModelScope.launch {
+            organizationUseCases.observeNoteTags(noteId)
+                .catch { throwable -> reportError(throwable) }
+                .collect { tags ->
+                    val tagIds = tags.map { it.id }.toSet()
+                    if (originalTagIds == null) originalTagIds = tagIds
+                    _uiState.update {
+                        it.copy(
+                            selectedTagIds = tagIds,
+                            hasChanges = hasChanges(
+                                title = it.title,
+                                content = it.content,
+                                folderId = it.folderId,
+                                tagIds = tagIds
+                            )
+                        )
+                    }
+                }
         }
     }
 
+    private fun hasChanges(
+        title: String,
+        content: String,
+        folderId: String?,
+        tagIds: Set<String>
+    ): Boolean {
+        val original = originalNote
+        return if (original == null) {
+            title.isNotBlank() ||
+                content.isNotBlank() ||
+                folderId != null ||
+                tagIds.isNotEmpty()
+        } else {
+            title != original.title ||
+                content != original.content ||
+                folderId != originalFolderId ||
+                (originalTagIds != null && tagIds != originalTagIds)
+        }
+    }
+
+    private fun reportError(throwable: Throwable) {
+        _uiState.update { it.copy(errorMessage = throwable.toUserMessage()) }
+    }
+
     companion object {
-        fun factory(useCases: NoteUseCases): ViewModelProvider.Factory =
+        fun factory(
+            useCases: NoteUseCases,
+            organizationUseCases: OrganizationUseCases
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     require(modelClass.isAssignableFrom(NoteEditorViewModel::class.java))
-                    return NoteEditorViewModel(useCases) as T
+                    return NoteEditorViewModel(useCases, organizationUseCases) as T
                 }
             }
     }

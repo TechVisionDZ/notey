@@ -5,6 +5,7 @@ import com.techvisiondz.notey.data.local.toEntity
 import com.techvisiondz.notey.domain.model.Note
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,7 +22,8 @@ class NoteMappingTest {
             isPinned = true,
             isArchived = true,
             isFavorite = true,
-            isDeleted = true
+            isDeleted = true,
+            folderId = "folder-1"
         )
 
         val entity = note.toEntity()
@@ -35,6 +37,7 @@ class NoteMappingTest {
         assertTrue(entity.isArchived)
         assertTrue(entity.isFavorite)
         assertTrue(entity.isDeleted)
+        assertEquals("folder-1", entity.folderId)
 
         assertEquals(note, entity.toDomain())
     }
@@ -75,5 +78,6 @@ class NoteMappingTest {
         assertFalse(note.isArchived)
         assertFalse(note.isFavorite)
         assertFalse(note.isDeleted)
+        assertNull(note.folderId)
     }
 }

@@ -110,6 +110,35 @@ interface NoteDao {
     )
     fun searchNotes(query: String): Flow<List<NoteEntity>>
 
+    /**
+     * Single query for the home list. [section] is 0=all, 1=favorites,
+     * 2=archived, 3=trash. Passing null folder/tag disables that filter.
+     */
+    @Query(
+        """
+        SELECT DISTINCT notes.* FROM notes
+        LEFT JOIN note_tags ON notes.id = note_tags.noteId
+        WHERE (
+            (:section = 0 AND notes.isDeleted = 0 AND notes.isArchived = 0)
+            OR (:section = 1 AND notes.isDeleted = 0 AND notes.isArchived = 0 AND notes.isFavorite = 1)
+            OR (:section = 2 AND notes.isDeleted = 0 AND notes.isArchived = 1)
+            OR (:section = 3 AND notes.isDeleted = 1)
+        )
+        AND (:folderId IS NULL OR notes.folderId = :folderId)
+        AND (:tagId IS NULL OR note_tags.tagId = :tagId)
+        AND (:query = '' OR INSTR(LOWER(notes.title), LOWER(:query)) > 0
+             OR INSTR(LOWER(notes.content), LOWER(:query)) > 0)
+        ORDER BY (CASE WHEN :section <= 1 THEN notes.isPinned ELSE 0 END) DESC,
+                 notes.updatedAt DESC
+        """
+    )
+    fun observeOrganizedNotes(
+        section: Int,
+        query: String,
+        folderId: String?,
+        tagId: String?
+    ): Flow<List<NoteEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: NoteEntity)
 
@@ -127,6 +156,12 @@ interface NoteDao {
 
     @Query("UPDATE notes SET isArchived = :isArchived, updatedAt = :updatedAt WHERE id = :id")
     suspend fun setArchived(id: String, isArchived: Boolean, updatedAt: Long)
+
+    @Query("UPDATE notes SET folderId = :folderId WHERE id = :id")
+    suspend fun setFolder(id: String, folderId: String?)
+
+    @Query("UPDATE notes SET folderId = NULL WHERE folderId = :folderId")
+    suspend fun clearFolderAssignments(folderId: String)
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun permanentlyDelete(id: String)

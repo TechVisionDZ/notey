@@ -1,10 +1,15 @@
 package com.techvisiondz.notey.feature.editor
 
+import com.techvisiondz.notey.domain.model.Folder
+import com.techvisiondz.notey.domain.model.Tag
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
+import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.testing.FakeNoteRepository
+import com.techvisiondz.notey.testing.FakeOrganizationRepository
 import com.techvisiondz.notey.testing.MainDispatcherRule
 import com.techvisiondz.notey.testing.testNote
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,7 +27,10 @@ class NoteEditorViewModelTest {
 
     @Test
     fun `start with null prepares a blank new note`() {
-        val viewModel = NoteEditorViewModel(NoteUseCases(FakeNoteRepository()))
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
 
         viewModel.start(null)
 
@@ -40,7 +48,10 @@ class NoteEditorViewModelTest {
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val note = testNote(id = "1", title = "Existing", content = "Body")
-        val viewModel = NoteEditorViewModel(NoteUseCases(FakeNoteRepository(listOf(note))))
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository(listOf(note))),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
 
         viewModel.start("1")
         advanceUntilIdle()
@@ -62,7 +73,7 @@ class NoteEditorViewModelTest {
             listOf(testNote(id = "1", title = "Old", content = "Old body"))
         )
         repository.now = 77_000L
-        val viewModel = NoteEditorViewModel(NoteUseCases(repository))
+        val viewModel = NoteEditorViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         viewModel.start("1")
         advanceUntilIdle()
 
@@ -86,7 +97,7 @@ class NoteEditorViewModelTest {
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val repository = FakeNoteRepository()
-        val viewModel = NoteEditorViewModel(NoteUseCases(repository))
+        val viewModel = NoteEditorViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         viewModel.start(null)
 
         viewModel.onTitleChange("New note")
@@ -108,7 +119,7 @@ class NoteEditorViewModelTest {
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val repository = FakeNoteRepository()
-        val viewModel = NoteEditorViewModel(NoteUseCases(repository))
+        val viewModel = NoteEditorViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         viewModel.start(null)
 
         viewModel.save()
@@ -123,7 +134,10 @@ class NoteEditorViewModelTest {
     fun `missing note enters missing state`() = runTest(
         mainDispatcherRule.dispatcher.scheduler
     ) {
-        val viewModel = NoteEditorViewModel(NoteUseCases(FakeNoteRepository()))
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
 
         viewModel.start("missing")
         advanceUntilIdle()
@@ -139,7 +153,7 @@ class NoteEditorViewModelTest {
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val repository = FakeNoteRepository().apply { failReads = true }
-        val viewModel = NoteEditorViewModel(NoteUseCases(repository))
+        val viewModel = NoteEditorViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
 
         viewModel.start("1")
         advanceUntilIdle()
@@ -153,7 +167,7 @@ class NoteEditorViewModelTest {
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val repository = FakeNoteRepository().apply { failWrites = true }
-        val viewModel = NoteEditorViewModel(NoteUseCases(repository))
+        val viewModel = NoteEditorViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         viewModel.start(null)
         viewModel.onTitleChange("Will fail")
 
@@ -167,7 +181,10 @@ class NoteEditorViewModelTest {
 
     @Test
     fun `hasChanges clears when text is restored`() {
-        val viewModel = NoteEditorViewModel(NoteUseCases(FakeNoteRepository()))
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
 
         viewModel.start(null)
         viewModel.onTitleChange("Something")
@@ -181,7 +198,10 @@ class NoteEditorViewModelTest {
     fun `consume saved clears one-shot navigation flag`() = runTest(
         mainDispatcherRule.dispatcher.scheduler
     ) {
-        val viewModel = NoteEditorViewModel(NoteUseCases(FakeNoteRepository()))
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
         viewModel.start(null)
         viewModel.onTitleChange("Saved")
         viewModel.save()
@@ -191,5 +211,101 @@ class NoteEditorViewModelTest {
         viewModel.consumeSaved()
 
         assertFalse(viewModel.uiState.value.isSaved)
+    }
+
+    @Test
+    fun `start loads the note folder and tags`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val folder = Folder(id = "work", name = "Work")
+        val tag = Tag(id = "urgent", name = "Urgent")
+        val note = testNote(id = "1", folderId = folder.id)
+        val organization = FakeOrganizationRepository(
+            initialFolders = listOf(folder),
+            initialTags = listOf(tag)
+        ).apply { assignTags("1", setOf(tag.id)) }
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository(listOf(note))),
+            OrganizationUseCases(organization)
+        )
+
+        viewModel.start("1")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(folder.id, state.folderId)
+        assertEquals("Work", state.folderName)
+        assertEquals(setOf(tag.id), state.selectedTagIds)
+        assertEquals(listOf(tag), state.tags)
+        assertFalse(state.hasChanges)
+    }
+
+    @Test
+    fun `new note saves folder and multiple tags`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val folder = Folder(id = "work", name = "Work")
+        val first = Tag(id = "urgent", name = "Urgent")
+        val second = Tag(id = "idea", name = "Idea")
+        val repository = FakeNoteRepository()
+        val organization = FakeOrganizationRepository(
+            initialFolders = listOf(folder),
+            initialTags = listOf(first, second)
+        )
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(organization)
+        )
+        viewModel.start(null)
+        advanceUntilIdle()
+
+        viewModel.onTitleChange("Organized")
+        viewModel.onFolderSelected(folder.id)
+        viewModel.toggleTag(first.id)
+        viewModel.toggleTag(second.id)
+        assertTrue(viewModel.uiState.value.hasChanges)
+        assertEquals(setOf(first.id, second.id), viewModel.uiState.value.selectedTagIds)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val saved = repository.notes.single()
+        assertEquals(folder.id, organization.folderAssignments[saved.id])
+        assertEquals(
+            setOf(first.id, second.id),
+            viewModel.uiState.value.selectedTagIds
+        )
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    @Test
+    fun `existing note can be moved and have tags removed`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val oldFolder = Folder(id = "old", name = "Old")
+        val newFolder = Folder(id = "new", name = "New")
+        val tag = Tag(id = "tag", name = "Tag")
+        val repository = FakeNoteRepository(
+            listOf(testNote(id = "1", title = "Note", folderId = oldFolder.id))
+        )
+        val organization = FakeOrganizationRepository(
+            initialFolders = listOf(oldFolder, newFolder),
+            initialTags = listOf(tag)
+        ).apply { assignTags("1", setOf(tag.id)) }
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(organization)
+        )
+        viewModel.start("1")
+        advanceUntilIdle()
+
+        viewModel.onFolderSelected(newFolder.id)
+        viewModel.toggleTag(tag.id)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(newFolder.id, organization.folderAssignments["1"])
+        assertTrue(organization.observeTagsForNote("1").first().isEmpty())
+        assertTrue(viewModel.uiState.value.isSaved)
     }
 }

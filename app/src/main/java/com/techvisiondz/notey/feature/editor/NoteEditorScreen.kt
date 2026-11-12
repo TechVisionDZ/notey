@@ -1,21 +1,28 @@
 package com.techvisiondz.notey.feature.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +60,7 @@ fun NoteEditorScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var folderMenuExpanded by remember { mutableStateOf(false) }
 
     val requestClose = {
         if (uiState.hasChanges) {
@@ -169,6 +177,87 @@ fun NoteEditorScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     shape = MaterialTheme.shapes.medium
                 )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Folder,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Folder",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                    Box {
+                        TextButton(
+                            onClick = { folderMenuExpanded = true },
+                            enabled = !uiState.isSaving
+                        ) {
+                            Text(uiState.folderName ?: "No folder")
+                        }
+                        DropdownMenu(
+                            expanded = folderMenuExpanded,
+                            onDismissRequest = { folderMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("No folder") },
+                                onClick = {
+                                    folderMenuExpanded = false
+                                    viewModel.onFolderSelected(null)
+                                }
+                            )
+                            uiState.folders.forEach { folder ->
+                                DropdownMenuItem(
+                                    text = { Text(folder.name) },
+                                    onClick = {
+                                        folderMenuExpanded = false
+                                        viewModel.onFolderSelected(folder.id)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Tags",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                if (uiState.tags.isEmpty()) {
+                    Text(
+                        text = "Create tags from the home screen to organize notes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.tags.forEach { tag ->
+                            FilterChip(
+                                selected = tag.id in uiState.selectedTagIds,
+                                onClick = { viewModel.toggleTag(tag.id) },
+                                label = { Text(tag.name) },
+                                enabled = !uiState.isSaving
+                            )
+                        }
+                    }
+                }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

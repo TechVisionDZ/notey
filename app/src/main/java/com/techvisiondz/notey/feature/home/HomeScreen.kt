@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -16,13 +18,17 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
@@ -37,6 +43,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,8 +75,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.Tag
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -88,6 +97,7 @@ fun HomeScreen(
 
     var pendingPermanentDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEmptyTrashDialog by rememberSaveable { mutableStateOf(false) }
+    var showOrganizationDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.errorMessage, uiState.canRetry) {
         val message = uiState.errorMessage ?: return@LaunchedEffect
@@ -215,11 +225,31 @@ fun HomeScreen(
                 )
             }
 
+            OrganizationSection(
+                label = "Folders",
+                allLabel = "All folders",
+                items = uiState.folders.map { it.id to it.name },
+                selectedId = uiState.selectedFolderId,
+                onSelect = viewModel::selectFolder,
+                onManage = { showOrganizationDialog = true }
+            )
+
+            OrganizationSection(
+                label = "Tags",
+                allLabel = "All tags",
+                items = uiState.tags.map { it.id to it.name },
+                selectedId = uiState.selectedTagId,
+                onSelect = viewModel::selectTag,
+                onManage = { showOrganizationDialog = true }
+            )
+
             when {
                 uiState.isLoading -> LoadingState()
                 uiState.notes.isEmpty() -> EmptyState(
                     filter = uiState.currentFilter,
-                    isSearching = uiState.searchQuery.isNotBlank()
+                    isSearching = uiState.searchQuery.isNotBlank(),
+                    isOrganized = uiState.selectedFolderId != null ||
+                        uiState.selectedTagId != null
                 )
 
                 else -> LazyVerticalStaggeredGrid(
@@ -306,6 +336,354 @@ fun HomeScreen(
             }
         )
     }
+
+    if (showOrganizationDialog) {
+        OrganizationDialog(
+            folders = uiState.folders,
+            tags = uiState.tags,
+            onDismiss = { showOrganizationDialog = false },
+            onCreateFolder = viewModel::createFolder,
+            onRenameFolder = viewModel::renameFolder,
+            onDeleteFolder = viewModel::deleteFolder,
+            onCreateTag = viewModel::createTag,
+            onRenameTag = viewModel::renameTag,
+            onDeleteTag = viewModel::deleteTag
+        )
+    }
+}
+
+@Composable
+private fun OrganizationSection(
+    label: String,
+    allLabel: String,
+    items: List<Pair<String, String>>,
+    selectedId: String?,
+    onSelect: (String?) -> Unit,
+    onManage: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = onManage,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) {
+                Text("Manage")
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedId == null,
+                onClick = { onSelect(null) },
+                label = { Text(allLabel) }
+            )
+            items.forEach { (id, name) ->
+                FilterChip(
+                    selected = selectedId == id,
+                    onClick = { onSelect(id) },
+                    label = {
+                        Text(
+                            text = name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrganizationDialog(
+    folders: List<Folder>,
+    tags: List<Tag>,
+    onDismiss: () -> Unit,
+    onCreateFolder: (String) -> Unit,
+    onRenameFolder: (String, String) -> Unit,
+    onDeleteFolder: (String) -> Unit,
+    onCreateTag: (String) -> Unit,
+    onRenameTag: (String, String) -> Unit,
+    onDeleteTag: (String) -> Unit
+) {
+    var newFolderName by remember { mutableStateOf("") }
+    var newTagName by remember { mutableStateOf("") }
+    var folderToRename by remember { mutableStateOf<Folder?>(null) }
+    var folderToDelete by remember { mutableStateOf<Folder?>(null) }
+    var tagToRename by remember { mutableStateOf<Tag?>(null) }
+    var tagToDelete by remember { mutableStateOf<Tag?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Organize notes") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Folders",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newFolderName,
+                        onValueChange = { newFolderName = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("New folder") },
+                        leadingIcon = {
+                            Icon(Icons.Default.Folder, contentDescription = null)
+                        },
+                        singleLine = true
+                    )
+                    TextButton(
+                        onClick = {
+                            onCreateFolder(newFolderName)
+                            newFolderName = ""
+                        },
+                        enabled = newFolderName.isNotBlank()
+                    ) {
+                        Text("Add")
+                    }
+                }
+                if (folders.isEmpty()) {
+                    Text(
+                        text = "No folders yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                folders.forEach { folder ->
+                    OrganizationRow(
+                        name = folder.name,
+                        onRename = { folderToRename = folder },
+                        onDelete = { folderToDelete = folder }
+                    )
+                }
+
+                HorizontalDivider()
+
+                Text(
+                    text = "Tags",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newTagName,
+                        onValueChange = { newTagName = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("New tag") },
+                        leadingIcon = {
+                            Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null)
+                        },
+                        singleLine = true
+                    )
+                    TextButton(
+                        onClick = {
+                            onCreateTag(newTagName)
+                            newTagName = ""
+                        },
+                        enabled = newTagName.isNotBlank()
+                    ) {
+                        Text("Add")
+                    }
+                }
+                if (tags.isEmpty()) {
+                    Text(
+                        text = "No tags yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                tags.forEach { tag ->
+                    OrganizationRow(
+                        name = tag.name,
+                        onRename = { tagToRename = tag },
+                        onDelete = { tagToDelete = tag }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+
+    folderToRename?.let { folder ->
+        NameDialog(
+            title = "Rename folder",
+            initialValue = folder.name,
+            confirmLabel = "Rename",
+            onConfirm = { name ->
+                onRenameFolder(folder.id, name)
+                folderToRename = null
+            },
+            onDismiss = { folderToRename = null }
+        )
+    }
+
+    tagToRename?.let { tag ->
+        NameDialog(
+            title = "Rename tag",
+            initialValue = tag.name,
+            confirmLabel = "Rename",
+            onConfirm = { name ->
+                onRenameTag(tag.id, name)
+                tagToRename = null
+            },
+            onDismiss = { tagToRename = null }
+        )
+    }
+
+    folderToDelete?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderToDelete = null },
+            title = { Text("Delete folder?") },
+            text = {
+                Text(
+                    "\"${folder.name}\" will be removed. Its notes are kept and become unfiled."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteFolder(folder.id)
+                        folderToDelete = null
+                    }
+                ) {
+                    Text("Delete folder")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    tagToDelete?.let { tag ->
+        AlertDialog(
+            onDismissRequest = { tagToDelete = null },
+            title = { Text("Delete tag?") },
+            text = {
+                Text(
+                    "\"${tag.name}\" will be removed from every note. The notes are kept."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteTag(tag.id)
+                        tagToDelete = null
+                    }
+                ) {
+                    Text("Delete tag")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { tagToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun OrganizationRow(
+    name: String,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onRename) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Rename $name"
+            )
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "Delete $name"
+            )
+        }
+    }
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    initialValue: String,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var value by remember(initialValue) { mutableStateOf(initialValue) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(value) },
+                enabled = value.isNotBlank()
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
@@ -323,13 +701,20 @@ private fun ColumnScope.LoadingState() {
 @Composable
 private fun ColumnScope.EmptyState(
     filter: NoteFilter,
-    isSearching: Boolean
+    isSearching: Boolean,
+    isOrganized: Boolean
 ) {
     val (icon, title, body) = when {
         isSearching -> Triple(
             Icons.Default.Search,
             "No matching notes",
             "Try a different word or clear the search."
+        )
+
+        isOrganized -> Triple(
+            Icons.Default.Folder,
+            "No notes here",
+            "Create a note or assign an existing note to this folder or tag."
         )
 
         filter == NoteFilter.FAVORITES -> Triple(

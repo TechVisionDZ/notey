@@ -17,6 +17,9 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
 
     private val state = MutableStateFlow(initialNotes)
 
+    /** Test-only tag assignments used by the home filter. */
+    val noteTagIds: MutableMap<String, Set<String>> = mutableMapOf()
+
     var now: Long = 5_000L
     var failReads: Boolean = false
     var failWrites: Boolean = false
@@ -73,6 +76,20 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
     override suspend fun getNoteById(id: String): Note? {
         checkReads()
         return state.value.firstOrNull { it.id == id }
+    }
+
+    override fun observeNotes(
+        query: String,
+        filter: NoteFilter,
+        folderId: String?,
+        tagId: String?
+    ): Flow<List<Note>> = observe { all ->
+        all.filter { note ->
+            note.matchesSection(filter) &&
+                note.matches(query) &&
+                (folderId == null || note.folderId == folderId) &&
+                (tagId == null || tagId in noteTagIds[note.id].orEmpty())
+        }.sortedFor(filter)
     }
 
     override suspend fun saveNote(note: Note) = mutate { all ->
@@ -145,6 +162,17 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
     private fun Note.matches(query: String): Boolean =
         title.contains(query, ignoreCase = true) ||
             content.contains(query, ignoreCase = true)
+
+    private fun Note.matchesSection(filter: NoteFilter): Boolean = when (filter) {
+        NoteFilter.ALL -> !isDeleted && !isArchived
+        NoteFilter.FAVORITES -> isFavorite && !isDeleted && !isArchived
+        NoteFilter.ARCHIVED -> isArchived && !isDeleted
+        NoteFilter.TRASH -> isDeleted
+    }
+
+    private fun List<Note>.sortedFor(filter: NoteFilter): List<Note> =
+        if (filter == NoteFilter.ALL) sortedForActive()
+        else sortedByDescending { it.updatedAt }
 
     private fun List<Note>.sortedForActive(): List<Note> =
         sortedWith(

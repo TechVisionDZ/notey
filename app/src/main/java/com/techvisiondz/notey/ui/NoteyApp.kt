@@ -23,9 +23,11 @@ import com.techvisiondz.notey.feature.home.HomeViewModel
  */
 @Composable
 fun NoteyApp(container: AppContainer) {
-    val homeFactory = remember(container) { HomeViewModel.factory(container.noteUseCases) }
+    val homeFactory = remember(container) {
+        HomeViewModel.factory(container.noteUseCases, container.organizationUseCases)
+    }
     val editorFactory = remember(container) {
-        NoteEditorViewModel.factory(container.noteUseCases)
+        NoteEditorViewModel.factory(container.noteUseCases, container.organizationUseCases)
     }
     val homeViewModel: HomeViewModel = viewModel(factory = homeFactory)
     val editorViewModel: NoteEditorViewModel = viewModel(factory = editorFactory)

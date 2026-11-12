@@ -2,7 +2,9 @@ package com.techvisiondz.notey.feature.home
 
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
+import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.testing.FakeNoteRepository
+import com.techvisiondz.notey.testing.FakeOrganizationRepository
 import com.techvisiondz.notey.testing.MainDispatcherRule
 import com.techvisiondz.notey.testing.testNote
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +27,10 @@ class HomeViewModelTest {
 
     @Test
     fun `initial state is loading`() {
-        val viewModel = HomeViewModel(NoteUseCases(FakeNoteRepository()))
+        val viewModel = HomeViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
 
         assertTrue(viewModel.uiState.value.isLoading)
         assertTrue(viewModel.uiState.value.notes.isEmpty())
@@ -42,7 +47,7 @@ class HomeViewModelTest {
                 testNote(id = "2", title = "Two", updatedAt = 1_000L)
             )
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -65,7 +70,7 @@ class HomeViewModelTest {
                 testNote(id = "other", title = "Cooking", content = "Soup")
             )
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -97,7 +102,7 @@ class HomeViewModelTest {
                 testNote(id = "trash", isDeleted = true)
             )
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -127,7 +132,7 @@ class HomeViewModelTest {
                 testNote(id = "trash", title = "Kotlin", isDeleted = true)
             )
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -147,7 +152,7 @@ class HomeViewModelTest {
         val repository = FakeNoteRepository(
             listOf(testNote(id = "1"), testNote(id = "2"))
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -170,7 +175,7 @@ class HomeViewModelTest {
                 testNote(id = "delete", isDeleted = true)
             )
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -193,7 +198,7 @@ class HomeViewModelTest {
     ) {
         val note = testNote(id = "1")
         val repository = FakeNoteRepository(listOf(note))
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -216,7 +221,7 @@ class HomeViewModelTest {
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val repository = FakeNoteRepository(listOf(testNote(id = "1")))
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -241,7 +246,7 @@ class HomeViewModelTest {
         val repository = FakeNoteRepository(listOf(testNote(id = "1"))).apply {
             failReads = true
         }
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -270,7 +275,7 @@ class HomeViewModelTest {
                 testNote(id = "trash-2", isDeleted = true)
             )
         )
-        val viewModel = HomeViewModel(NoteUseCases(repository))
+        val viewModel = HomeViewModel(NoteUseCases(repository), OrganizationUseCases(FakeOrganizationRepository()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
@@ -282,5 +287,100 @@ class HomeViewModelTest {
 
         assertTrue(viewModel.uiState.value.notes.isEmpty())
         assertTrue(repository.notes.isEmpty())
+    }
+
+    @Test
+    fun `folder selection filters notes and preserves tag filters`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val repository = FakeNoteRepository(
+            listOf(
+                testNote(id = "work-1", folderId = "work"),
+                testNote(id = "work-2", folderId = "work"),
+                testNote(id = "personal", folderId = "personal"),
+                testNote(id = "unfiled")
+            )
+        )
+        repository.noteTagIds["work-1"] = setOf("urgent")
+        val viewModel = HomeViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.selectFolder("work")
+        advanceUntilIdle()
+        assertEquals(setOf("work-1", "work-2"), viewModel.uiState.value.notes.map { it.id }.toSet())
+
+        viewModel.selectTag("urgent")
+        advanceUntilIdle()
+        assertEquals(listOf("work-1"), viewModel.uiState.value.notes.map { it.id })
+
+        viewModel.selectFolder(null)
+        viewModel.selectTag(null)
+        advanceUntilIdle()
+        assertEquals(4, viewModel.uiState.value.notes.size)
+    }
+
+    @Test
+    fun `folders and tags can be created renamed and deleted`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val organization = FakeOrganizationRepository()
+        val viewModel = HomeViewModel(NoteUseCases(FakeNoteRepository()), OrganizationUseCases(organization))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.createFolder("Work")
+        viewModel.createTag("Urgent")
+        advanceUntilIdle()
+
+        val folder = viewModel.uiState.value.folders.single()
+        val tag = viewModel.uiState.value.tags.single()
+        assertEquals("Work", folder.name)
+        assertEquals("Urgent", tag.name)
+
+        viewModel.renameFolder(folder.id, "Projects")
+        viewModel.renameTag(tag.id, "Important")
+        advanceUntilIdle()
+        assertEquals("Projects", viewModel.uiState.value.folders.single().name)
+        assertEquals("Important", viewModel.uiState.value.tags.single().name)
+
+        viewModel.selectFolder(folder.id)
+        viewModel.selectTag(tag.id)
+        viewModel.deleteFolder(folder.id)
+        viewModel.deleteTag(tag.id)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.folders.isEmpty())
+        assertTrue(viewModel.uiState.value.tags.isEmpty())
+        assertNull(viewModel.uiState.value.selectedFolderId)
+        assertNull(viewModel.uiState.value.selectedTagId)
+    }
+
+    @Test
+    fun `duplicate folder and tag names are ignored`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val organization = FakeOrganizationRepository()
+        val viewModel = HomeViewModel(NoteUseCases(FakeNoteRepository()), OrganizationUseCases(organization))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.createFolder("Work")
+        viewModel.createFolder("work")
+        viewModel.createTag("Urgent")
+        viewModel.createTag("URGENT")
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.folders.size)
+        assertEquals(1, viewModel.uiState.value.tags.size)
     }
 }
