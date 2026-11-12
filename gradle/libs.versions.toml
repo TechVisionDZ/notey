@@ -11,7 +11,7 @@ composeBom = "2026.02.01"
 room = "2.8.5"
 ksp = "2.0.21-1.0.25"
 kotlinxCoroutines = "1.8.1"
-robolectric = "4.12.2"
+robolectric = "4.17"
 androidxTestCore = "1.6.1"
 
 [libraries]

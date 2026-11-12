@@ -1,167 +1,167 @@
 package com.techvisiondz.notey.feature.home
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.techvisiondz.notey.data.local.NoteyDatabase
-import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
 import com.techvisiondz.notey.domain.model.Note
-import com.techvisiondz.notey.domain.repository.NoteRepository
+import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.usecase.NoteUseCases
+import com.techvisiondz.notey.ui.toUserMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-enum class NoteFilter {
-    ALL, FAVORITES, ARCHIVED, TRASH
-}
 
 data class HomeUiState(
     val searchQuery: String = "",
     val currentFilter: NoteFilter = NoteFilter.ALL,
     val notes: List<Note> = emptyList(),
-    val isLoading: Boolean = false,
-    val isEditorOpen: Boolean = false,
-    val selectedNote: Note? = null
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null,
+    val canRetry: Boolean = false
 )
 
-class HomeViewModel(application: Application) : AndroidViewModel(application) {
-    private val noteRepository: NoteRepository
+class HomeViewModel(
+    private val useCases: NoteUseCases
+) : ViewModel() {
 
-    init {
-        val database = NoteyDatabase.getInstance(application)
-        noteRepository = NoteRepositoryImpl(database.noteDao())
-    }
+    private val searchQuery = MutableStateFlow("")
+    private val currentFilter = MutableStateFlow(NoteFilter.ALL)
+    private val refreshTrigger = MutableStateFlow(0)
+    private val error = MutableStateFlow<UiError?>(null)
 
-    private val _searchQuery = MutableStateFlow("")
-    private val _currentFilter = MutableStateFlow(NoteFilter.ALL)
-    private val _isEditorOpen = MutableStateFlow(false)
-    private val _selectedNote = MutableStateFlow<Note?>(null)
-    private val _isLoading = MutableStateFlow(false)
+    private data class NotesSnapshot(
+        val notes: List<Note> = emptyList(),
+        val isLoading: Boolean = true
+    )
+
+    private data class UiError(
+        val message: String,
+        val canRetry: Boolean
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val _notes = combine(_currentFilter, _searchQuery) { filter, query ->
-        Pair(filter, query)
-    }.flatMapLatest { (filter, query) ->
-        if (query.isNotBlank()) {
-            noteRepository.searchNotes(query)
-        } else {
-            when (filter) {
-                NoteFilter.ALL -> noteRepository.observeActiveNotes()
-                NoteFilter.FAVORITES -> noteRepository.observeFavoriteNotes()
-                NoteFilter.ARCHIVED -> noteRepository.observeArchivedNotes()
-                NoteFilter.TRASH -> noteRepository.observeTrashNotes()
-            }
+    private val notesSnapshot = combine(
+        searchQuery,
+        currentFilter,
+        refreshTrigger
+    ) { query, filter, _ -> query to filter }
+        .flatMapLatest { (query, filter) ->
+            useCases.observeNotes(query, filter)
+                .map { notes -> NotesSnapshot(notes = notes, isLoading = false) }
+                .onStart { emit(NotesSnapshot(isLoading = true)) }
+                .catch { throwable ->
+                    error.value = UiError(
+                        message = throwable.toUserMessage(),
+                        canRetry = true
+                    )
+                    emit(NotesSnapshot(isLoading = false))
+                }
         }
-    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = NotesSnapshot()
+        )
 
     val uiState: StateFlow<HomeUiState> = combine(
-        _notes,
-        _searchQuery,
-        _currentFilter,
-        _isEditorOpen,
-        _selectedNote
-    ) { notes, query, filter, editorOpen, selectedNote ->
+        searchQuery,
+        currentFilter,
+        notesSnapshot,
+        error
+    ) { query, filter, snapshot, uiError ->
         HomeUiState(
-            notes = notes,
             searchQuery = query,
             currentFilter = filter,
-            isLoading = false,
-            isEditorOpen = editorOpen,
-            selectedNote = selectedNote
+            notes = snapshot.notes,
+            isLoading = snapshot.isLoading,
+            errorMessage = uiError?.message,
+            canRetry = uiError?.canRetry == true
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = HomeUiState()
     )
 
     fun updateSearchQuery(query: String) {
-        _searchQuery.value = query
+        searchQuery.value = query
+    }
+
+    fun clearSearch() {
+        searchQuery.value = ""
     }
 
     fun setFilter(filter: NoteFilter) {
-        _currentFilter.value = filter
+        currentFilter.value = filter
     }
 
-    fun openNewNoteEditor() {
-        _selectedNote.value = null
-        _isEditorOpen.value = true
+    fun moveToTrash(id: String) = performAction {
+        useCases.moveToTrash(id)
     }
 
-    fun openEditNoteEditor(note: Note) {
-        _selectedNote.value = note
-        _isEditorOpen.value = true
+    fun restoreFromTrash(id: String) = performAction {
+        useCases.restoreNote(id)
     }
 
-    fun closeEditor() {
-        _isEditorOpen.value = false
-        _selectedNote.value = null
+    fun permanentlyDelete(id: String) = performAction {
+        useCases.permanentlyDeleteNote(id)
     }
 
-    fun saveNote(title: String, content: String) {
+    fun togglePin(note: Note) = performAction {
+        useCases.togglePin(note)
+    }
+
+    fun toggleFavorite(note: Note) = performAction {
+        useCases.toggleFavorite(note)
+    }
+
+    fun toggleArchive(note: Note) = performAction {
+        useCases.toggleArchive(note)
+    }
+
+    fun clearTrash() = performAction {
+        useCases.clearTrash()
+    }
+
+    fun dismissError() {
+        error.value = null
+    }
+
+    fun retry() {
+        error.value = null
+        refreshTrigger.value += 1
+    }
+
+    private fun performAction(action: suspend () -> Unit) {
         viewModelScope.launch {
-            val currentSelected = _selectedNote.value
-            if (currentSelected == null) {
-                if (title.isNotBlank() || content.isNotBlank()) {
-                    val newNote = Note(title = title.trim(), content = content.trim())
-                    noteRepository.saveNote(newNote)
+            runCatching { action() }
+                .onFailure { throwable ->
+                    error.value = UiError(
+                        message = throwable.toUserMessage(),
+                        canRetry = false
+                    )
                 }
-            } else {
-                val updated = currentSelected.copy(
-                    title = title.trim(),
-                    content = content.trim(),
-                    updatedAt = System.currentTimeMillis()
-                )
-                noteRepository.updateNote(updated)
+        }
+    }
+
+    companion object {
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        fun factory(useCases: NoteUseCases): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    require(modelClass.isAssignableFrom(HomeViewModel::class.java))
+                    return HomeViewModel(useCases) as T
+                }
             }
-            closeEditor()
-        }
-    }
-
-    fun moveToTrash(id: String) {
-        viewModelScope.launch {
-            noteRepository.moveToTrash(id)
-        }
-    }
-
-    fun restoreFromTrash(id: String) {
-        viewModelScope.launch {
-            noteRepository.restoreFromTrash(id)
-        }
-    }
-
-    fun permanentlyDelete(id: String) {
-        viewModelScope.launch {
-            noteRepository.permanentlyDelete(id)
-        }
-    }
-
-    fun togglePin(note: Note) {
-        viewModelScope.launch {
-            noteRepository.setPinned(note.id, !note.isPinned)
-        }
-    }
-
-    fun toggleFavorite(note: Note) {
-        viewModelScope.launch {
-            noteRepository.setFavorite(note.id, !note.isFavorite)
-        }
-    }
-
-    fun toggleArchive(note: Note) {
-        viewModelScope.launch {
-            noteRepository.setArchived(note.id, !note.isArchived)
-        }
-    }
-
-    fun clearTrash() {
-        viewModelScope.launch {
-            noteRepository.clearTrash()
-        }
     }
 }

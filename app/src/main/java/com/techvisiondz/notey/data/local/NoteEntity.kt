@@ -1,10 +1,26 @@
 package com.techvisiondz.notey.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.techvisiondz.notey.domain.model.Note
 
-@Entity(tableName = "notes")
+/**
+ * Persistence representation of a note.
+ *
+ * Booleans are stored as SQLite INTEGER values by Room. Keeping them separate
+ * from the domain model means future columns (rich text, attachments, etc.) can
+ * be added through migrations without weakening the domain contract.
+ */
+@Entity(
+    tableName = "notes",
+    indices = [
+        Index(value = ["isDeleted"]),
+        Index(value = ["isArchived"]),
+        Index(value = ["isFavorite"]),
+        Index(value = ["updatedAt"])
+    ]
+)
 data class NoteEntity(
     @PrimaryKey
     val id: String,

@@ -4,30 +4,76 @@ import com.techvisiondz.notey.data.local.toDomain
 import com.techvisiondz.notey.data.local.toEntity
 import com.techvisiondz.notey.domain.model.Note
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoteMappingTest {
+
     @Test
-    fun testNoteEntityMapping() {
+    fun `note entity mapping preserves every field`() {
         val note = Note(
-            id = "123",
-            title = "Test Title",
-            content = "Test Content",
-            createdAt = 1000L,
-            updatedAt = 2000L,
+            id = "note-123",
+            title = "Shopping",
+            content = "Milk\nBread",
+            createdAt = 1_000L,
+            updatedAt = 2_000L,
             isPinned = true,
-            isArchived = false,
+            isArchived = true,
             isFavorite = true,
-            isDeleted = false
+            isDeleted = true
         )
 
         val entity = note.toEntity()
+
         assertEquals(note.id, entity.id)
         assertEquals(note.title, entity.title)
         assertEquals(note.content, entity.content)
-        assertEquals(note.isPinned, entity.isPinned)
+        assertEquals(note.createdAt, entity.createdAt)
+        assertEquals(note.updatedAt, entity.updatedAt)
+        assertTrue(entity.isPinned)
+        assertTrue(entity.isArchived)
+        assertTrue(entity.isFavorite)
+        assertTrue(entity.isDeleted)
 
-        val mappedNote = entity.toDomain()
-        assertEquals(note, mappedNote)
+        assertEquals(note, entity.toDomain())
+    }
+
+    @Test
+    fun `mapping booleans false survives round trip`() {
+        val note = Note(
+            id = "note-456",
+            title = "",
+            content = "Only content",
+            createdAt = 10L,
+            updatedAt = 20L,
+            isPinned = false,
+            isArchived = false,
+            isFavorite = false,
+            isDeleted = false
+        )
+
+        val mapped = note.toEntity().toDomain()
+
+        assertEquals(note, mapped)
+        assertFalse(mapped.isPinned)
+        assertFalse(mapped.isArchived)
+        assertFalse(mapped.isFavorite)
+        assertFalse(mapped.isDeleted)
+    }
+
+    @Test
+    fun `new note has safe defaults`() {
+        val note = Note()
+
+        assertTrue(note.id.isNotBlank())
+        assertEquals("", note.title)
+        assertEquals("", note.content)
+        assertTrue(note.createdAt > 0L)
+        assertTrue(note.updatedAt > 0L)
+        assertFalse(note.isPinned)
+        assertFalse(note.isArchived)
+        assertFalse(note.isFavorite)
+        assertFalse(note.isDeleted)
     }
 }

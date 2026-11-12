@@ -1,14 +1,30 @@
 package com.techvisiondz.notey.domain.repository
 
 import com.techvisiondz.notey.domain.model.Note
+import com.techvisiondz.notey.domain.model.NoteFilter
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Local-only note storage contract.
+ *
+ * Implementations must never perform network I/O. Reactive reads use [Flow];
+ * writes are suspending so callers cannot accidentally block the main thread.
+ */
 interface NoteRepository {
     fun observeActiveNotes(): Flow<List<Note>>
     fun observeTrashNotes(): Flow<List<Note>>
     fun observeArchivedNotes(): Flow<List<Note>>
     fun observeFavoriteNotes(): Flow<List<Note>>
+
+    /**
+     * Searches non-trashed notes (active and archived) by title/content.
+     * Matching is case-insensitive.
+     */
     fun searchNotes(query: String): Flow<List<Note>>
+
+    /** Search restricted to the section represented by [filter]. */
+    fun searchNotes(query: String, filter: NoteFilter): Flow<List<Note>>
+
     suspend fun getNoteById(id: String): Note?
     suspend fun saveNote(note: Note)
     suspend fun updateNote(note: Note)

@@ -1,35 +1,49 @@
 package com.techvisiondz.notey.data.repository
 
 import com.techvisiondz.notey.data.local.NoteDao
+import com.techvisiondz.notey.data.local.NoteEntity
 import com.techvisiondz.notey.data.local.toDomain
 import com.techvisiondz.notey.data.local.toEntity
 import com.techvisiondz.notey.domain.model.Note
+import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.repository.NoteRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class NoteRepositoryImpl(
     private val noteDao: NoteDao,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis
 ) : NoteRepository {
 
     override fun observeActiveNotes(): Flow<List<Note>> =
-        noteDao.observeActiveNotes().map { entities -> entities.map { it.toDomain() } }
+        noteDao.observeActiveNotes().mapToDomain()
 
     override fun observeTrashNotes(): Flow<List<Note>> =
-        noteDao.observeTrashNotes().map { entities -> entities.map { it.toDomain() } }
+        noteDao.observeTrashNotes().mapToDomain()
 
     override fun observeArchivedNotes(): Flow<List<Note>> =
-        noteDao.observeArchivedNotes().map { entities -> entities.map { it.toDomain() } }
+        noteDao.observeArchivedNotes().mapToDomain()
 
     override fun observeFavoriteNotes(): Flow<List<Note>> =
-        noteDao.observeFavoriteNotes().map { entities -> entities.map { it.toDomain() } }
+        noteDao.observeFavoriteNotes().mapToDomain()
 
     override fun searchNotes(query: String): Flow<List<Note>> =
-        noteDao.searchNotes(query).map { entities -> entities.map { it.toDomain() } }
+        noteDao.searchNotes(query).mapToDomain()
+
+    override fun searchNotes(query: String, filter: NoteFilter): Flow<List<Note>> {
+        val results = when (filter) {
+            NoteFilter.ALL -> noteDao.searchActiveNotes(query)
+            NoteFilter.FAVORITES -> noteDao.searchFavoriteNotes(query)
+            NoteFilter.ARCHIVED -> noteDao.searchArchivedNotes(query)
+            NoteFilter.TRASH -> noteDao.searchTrashNotes(query)
+        }
+        return results.mapToDomain()
+    }
 
     override suspend fun getNoteById(id: String): Note? = withContext(ioDispatcher) {
         noteDao.getNoteById(id)?.toDomain()
@@ -40,15 +54,15 @@ class NoteRepositoryImpl(
     }
 
     override suspend fun updateNote(note: Note) = withContext(ioDispatcher) {
-        noteDao.updateNote(note.copy(updatedAt = System.currentTimeMillis()).toEntity())
+        noteDao.updateNote(note.copy(updatedAt = now()).toEntity())
     }
 
     override suspend fun moveToTrash(id: String) = withContext(ioDispatcher) {
-        noteDao.setDeleted(id, true)
+        noteDao.setDeleted(id = id, isDeleted = true, updatedAt = now())
     }
 
     override suspend fun restoreFromTrash(id: String) = withContext(ioDispatcher) {
-        noteDao.setDeleted(id, false)
+        noteDao.setDeleted(id = id, isDeleted = false, updatedAt = now())
     }
 
     override suspend fun permanentlyDelete(id: String) = withContext(ioDispatcher) {
@@ -56,18 +70,22 @@ class NoteRepositoryImpl(
     }
 
     override suspend fun setPinned(id: String, isPinned: Boolean) = withContext(ioDispatcher) {
-        noteDao.setPinned(id, isPinned)
+        noteDao.setPinned(id = id, isPinned = isPinned, updatedAt = now())
     }
 
     override suspend fun setFavorite(id: String, isFavorite: Boolean) = withContext(ioDispatcher) {
-        noteDao.setFavorite(id, isFavorite)
+        noteDao.setFavorite(id = id, isFavorite = isFavorite, updatedAt = now())
     }
 
     override suspend fun setArchived(id: String, isArchived: Boolean) = withContext(ioDispatcher) {
-        noteDao.setArchived(id, isArchived)
+        noteDao.setArchived(id = id, isArchived = isArchived, updatedAt = now())
     }
 
     override suspend fun clearTrash() = withContext(ioDispatcher) {
         noteDao.clearTrash()
     }
+
+    private fun Flow<List<NoteEntity>>.mapToDomain(): Flow<List<Note>> =
+        map { entities -> entities.map { it.toDomain() } }
+            .flowOn(ioDispatcher)
 }

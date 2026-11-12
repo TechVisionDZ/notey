@@ -1,17 +1,19 @@
 package com.techvisiondz.notey.feature.home
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,18 +42,25 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,42 +69,84 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techvisiondz.notey.domain.model.Note
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.techvisiondz.notey.domain.model.NoteFilter
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    viewModel: HomeViewModel,
+    onCreateNote: () -> Unit,
+    onOpenNote: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    var pendingPermanentDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showEmptyTrashDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.errorMessage, uiState.canRetry) {
+        val message = uiState.errorMessage ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = if (uiState.canRetry) "Retry" else null,
+            withDismissAction = true,
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.retry()
+        } else {
+            viewModel.dismissError()
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "Notey",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "Notey",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Local notes",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    if (uiState.currentFilter == NoteFilter.TRASH && uiState.notes.isNotEmpty()) {
+                        IconButton(onClick = { showEmptyTrashDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Empty trash"
+                            )
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { viewModel.openNewNoteEditor() },
+                onClick = onCreateNote,
                 modifier = Modifier.semantics {
                     contentDescription = "Create new note"
                 }
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add note icon"
+                    contentDescription = "Add note"
                 )
             }
         }
@@ -106,46 +158,39 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Search field
             OutlinedTextField(
                 value = uiState.searchQuery,
-                onValueChange = { viewModel.updateSearchQuery(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        contentDescription = "Search notes input field"
-                    },
-                placeholder = { Text(text = "Search notes...") },
+                onValueChange = viewModel::updateSearchQuery,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search notes...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = "Search icon"
+                        contentDescription = null
                     )
                 },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { viewModel.updateSearchQuery("") },
-                            modifier = Modifier.semantics {
-                                contentDescription = "Clear search query"
-                            }
-                        ) {
+                        IconButton(onClick = viewModel::clearSearch) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear icon"
+                                contentDescription = "Clear search"
                             )
                         }
                     }
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
+                keyboardActions = KeyboardActions(
+                    onSearch = { keyboardController?.hide() }
+                ),
                 shape = MaterialTheme.shapes.medium
             )
 
-            // Filter Chips
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
@@ -161,7 +206,7 @@ fun HomeScreen(
                 FilterChip(
                     selected = uiState.currentFilter == NoteFilter.ARCHIVED,
                     onClick = { viewModel.setFilter(NoteFilter.ARCHIVED) },
-                    label = { Text("Archive") }
+                    label = { Text("Archived") }
                 )
                 FilterChip(
                     selected = uiState.currentFilter == NoteFilter.TRASH,
@@ -170,59 +215,17 @@ fun HomeScreen(
                 )
             }
 
-            // Notes List / Grid or Empty State
-            if (uiState.notes.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = when (uiState.currentFilter) {
-                                NoteFilter.FAVORITES -> Icons.Default.FavoriteBorder
-                                NoteFilter.ARCHIVED -> Icons.Default.Archive
-                                NoteFilter.TRASH -> Icons.Default.Delete
-                                else -> Icons.Default.Search
-                            },
-                            contentDescription = "Empty state icon",
-                            modifier = Modifier.size(72.dp),
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                        )
-                        Text(
-                            text = when (uiState.currentFilter) {
-                                NoteFilter.FAVORITES -> "No favorite notes"
-                                NoteFilter.ARCHIVED -> "No archived notes"
-                                NoteFilter.TRASH -> "Trash is empty"
-                                else -> "No notes found"
-                            },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = if (uiState.currentFilter == NoteFilter.TRASH) {
-                                "Deleted notes will appear here."
-                            } else {
-                                "Tap the plus button below to create your very first local note."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            } else {
-                LazyVerticalStaggeredGrid(
+            when {
+                uiState.isLoading -> LoadingState()
+                uiState.notes.isEmpty() -> EmptyState(
+                    filter = uiState.currentFilter,
+                    isSearching = uiState.searchQuery.isNotBlank()
+                )
+
+                else -> LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(2),
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalItemSpacing = 8.dp
@@ -231,13 +234,17 @@ fun HomeScreen(
                         NoteCard(
                             note = note,
                             isTrash = uiState.currentFilter == NoteFilter.TRASH,
-                            onClick = { viewModel.openEditNoteEditor(note) },
+                            onClick = {
+                                if (uiState.currentFilter != NoteFilter.TRASH) {
+                                    onOpenNote(note.id)
+                                }
+                            },
                             onPinClick = { viewModel.togglePin(note) },
                             onFavoriteClick = { viewModel.toggleFavorite(note) },
                             onArchiveClick = { viewModel.toggleArchive(note) },
                             onDeleteClick = { viewModel.moveToTrash(note.id) },
                             onRestoreClick = { viewModel.restoreFromTrash(note.id) },
-                            onPermanentDeleteClick = { viewModel.permanentlyDelete(note.id) }
+                            onPermanentDeleteClick = { pendingPermanentDeleteId = note.id }
                         )
                     }
                 }
@@ -245,18 +252,147 @@ fun HomeScreen(
         }
     }
 
-    // Note Editor Dialog
-    if (uiState.isEditorOpen) {
-        NoteEditorDialog(
-            note = uiState.selectedNote,
-            onDismiss = { viewModel.closeEditor() },
-            onSave = { title, content -> viewModel.saveNote(title, content) }
+    pendingPermanentDeleteId?.let { id ->
+        val title = uiState.notes.firstOrNull { it.id == id }?.title.orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingPermanentDeleteId = null },
+            title = { Text("Delete permanently?") },
+            text = {
+                Text(
+                    if (title.isBlank()) {
+                        "This note will be removed forever."
+                    } else {
+                        "\"$title\" will be removed forever."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingPermanentDeleteId = null
+                        viewModel.permanentlyDelete(id)
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPermanentDeleteId = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showEmptyTrashDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmptyTrashDialog = false },
+            title = { Text("Empty trash?") },
+            text = { Text("All notes in Trash will be removed forever.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showEmptyTrashDialog = false
+                        viewModel.clearTrash()
+                    }
+                ) {
+                    Text("Empty trash")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmptyTrashDialog = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }
 
 @Composable
-fun NoteCard(
+private fun ColumnScope.LoadingState() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun ColumnScope.EmptyState(
+    filter: NoteFilter,
+    isSearching: Boolean
+) {
+    val (icon, title, body) = when {
+        isSearching -> Triple(
+            Icons.Default.Search,
+            "No matching notes",
+            "Try a different word or clear the search."
+        )
+
+        filter == NoteFilter.FAVORITES -> Triple(
+            Icons.Default.FavoriteBorder,
+            "No favorite notes",
+            "Mark a note as a favorite to find it here."
+        )
+
+        filter == NoteFilter.ARCHIVED -> Triple(
+            Icons.Default.Archive,
+            "No archived notes",
+            "Archived notes stay out of the way until you need them."
+        )
+
+        filter == NoteFilter.TRASH -> Triple(
+            Icons.Default.Delete,
+            "Trash is empty",
+            "Deleted notes will appear here."
+        )
+
+        else -> Triple(
+            Icons.Default.Search,
+            "No notes yet",
+            "Tap the plus button to create your first local note."
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(32.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(72.dp),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoteCard(
     note: Note,
     isTrash: Boolean,
     onClick: () -> Unit,
@@ -268,7 +404,7 @@ fun NoteCard(
     onPermanentDeleteClick: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
+    val dateText = remember(note.updatedAt) { formatDate(note.updatedAt) }
 
     Card(
         onClick = onClick,
@@ -289,22 +425,35 @@ fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (note.title.isNotBlank()) {
-                    Text(
-                        text = note.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Text(
+                    text = note.title.ifBlank { "Untitled note" },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = if (note.title.isBlank()) {
+                        androidx.compose.ui.text.font.FontStyle.Italic
+                    } else {
+                        null
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 if (note.isPinned && !isTrash) {
                     Icon(
                         imageVector = Icons.Default.PushPin,
-                        contentDescription = "Pinned note",
+                        contentDescription = "Pinned",
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (note.isFavorite && !isTrash) {
+                    Icon(
+                        imageVector = Icons.Default.Favorite,
+                        contentDescription = "Favorite",
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(16.dp),
+                        tint = MaterialTheme.colorScheme.tertiary
                     )
                 }
             }
@@ -325,7 +474,7 @@ fun NoteCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = dateFormat.format(Date(note.updatedAt)),
+                    text = dateText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -334,13 +483,13 @@ fun NoteCard(
                     IconButton(
                         onClick = { menuExpanded = true },
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(28.dp)
                             .semantics { contentDescription = "Note options" }
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
-                            modifier = Modifier.size(16.dp)
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
@@ -378,20 +527,30 @@ fun NoteCard(
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        if (note.isPinned) Icons.Outlined.PushPin else Icons.Default.PushPin,
+                                        if (note.isPinned) {
+                                            Icons.Outlined.PushPin
+                                        } else {
+                                            Icons.Default.PushPin
+                                        },
                                         contentDescription = null
                                     )
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(if (note.isFavorite) "Unfavorite" else "Favorite") },
+                                text = {
+                                    Text(if (note.isFavorite) "Remove favorite" else "Favorite")
+                                },
                                 onClick = {
                                     menuExpanded = false
                                     onFavoriteClick()
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        if (note.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        if (note.isFavorite) {
+                                            Icons.Default.Favorite
+                                        } else {
+                                            Icons.Default.FavoriteBorder
+                                        },
                                         contentDescription = null
                                     )
                                 }
@@ -407,7 +566,7 @@ fun NoteCard(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete") },
+                                text = { Text("Move to trash") },
                                 onClick = {
                                     menuExpanded = false
                                     onDeleteClick()
@@ -424,56 +583,7 @@ fun NoteCard(
     }
 }
 
-@Composable
-fun NoteEditorDialog(
-    note: Note?,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
-) {
-    var title by remember { mutableStateOf(note?.title ?: "") }
-    var content by remember { mutableStateOf(note?.content ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(text = if (note == null) "New Note" else "Edit Note")
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    placeholder = { Text("Title") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    placeholder = { Text("Note content...") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    maxLines = 10
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(title, content)
-                }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
+private fun formatDate(timestamp: Long): String =
+    Instant.ofEpochMilli(timestamp)
+        .atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))

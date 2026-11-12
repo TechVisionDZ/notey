@@ -1,0 +1,67 @@
+package com.techvisiondz.notey.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.techvisiondz.notey.di.AppContainer
+import com.techvisiondz.notey.feature.editor.NoteEditorScreen
+import com.techvisiondz.notey.feature.editor.NoteEditorViewModel
+import com.techvisiondz.notey.feature.home.HomeScreen
+import com.techvisiondz.notey.feature.home.HomeViewModel
+
+/**
+ * Root navigation for Phase 2.
+ *
+ * The app intentionally uses a tiny two-screen state machine instead of a
+ * navigation dependency. This keeps the local-first build small while still
+ * giving the editor proper system-back handling and ViewModel-scoped state.
+ */
+@Composable
+fun NoteyApp(container: AppContainer) {
+    val homeFactory = remember(container) { HomeViewModel.factory(container.noteUseCases) }
+    val editorFactory = remember(container) {
+        NoteEditorViewModel.factory(container.noteUseCases)
+    }
+    val homeViewModel: HomeViewModel = viewModel(factory = homeFactory)
+    val editorViewModel: NoteEditorViewModel = viewModel(factory = editorFactory)
+
+    var isEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Rehydrate the editor after process recreation without clobbering an
+    // existing editor ViewModel during a configuration change.
+    LaunchedEffect(Unit) {
+        if (isEditorOpen && editorViewModel.uiState.value.noteId != editingNoteId) {
+            editorViewModel.start(editingNoteId)
+        }
+    }
+
+    if (isEditorOpen) {
+        NoteEditorScreen(
+            viewModel = editorViewModel,
+            onClose = {
+                isEditorOpen = false
+                editingNoteId = null
+            }
+        )
+    } else {
+        HomeScreen(
+            viewModel = homeViewModel,
+            onCreateNote = {
+                editingNoteId = null
+                editorViewModel.start(noteId = null)
+                isEditorOpen = true
+            },
+            onOpenNote = { noteId ->
+                editingNoteId = noteId
+                editorViewModel.start(noteId)
+                isEditorOpen = true
+            }
+        )
+    }
+}
