@@ -137,13 +137,19 @@ object RichText {
         )
     }
 
+    private val inlineImageRegex = Regex("""!\[([^]]*)]\(([^)]+)\)""")
+
     /**
      * Converts stored markup into readable text for previews (for example the
      * home note cards). List markers are kept as compact symbols.
      */
     fun toPlainText(content: String): String =
         parseBlocks(content).joinToString("\n") { block ->
-            val visible = parseInline(block.text).text
+            val textWithImages = inlineImageRegex.replace(block.text) { match ->
+                val alt = match.groupValues[1].ifBlank { "Image" }
+                "[Image: $alt]"
+            }
+            val visible = parseInline(textWithImages).text
             when (block.type) {
                 BlockType.PARAGRAPH -> visible
                 BlockType.BULLET -> "• $visible"

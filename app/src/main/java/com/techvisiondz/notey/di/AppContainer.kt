@@ -26,7 +26,7 @@ class AppContainer(context: Context) {
     }
 
     private val noteRepository: NoteRepository by lazy {
-        NoteRepositoryImpl(database.noteDao())
+        NoteRepositoryImpl(database.noteDao(), database.attachmentDao())
     }
 
     private val organizationRepository: OrganizationRepository by lazy {

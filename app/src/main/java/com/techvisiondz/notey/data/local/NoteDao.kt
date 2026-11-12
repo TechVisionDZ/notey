@@ -172,6 +172,9 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun permanentlyDelete(id: String)
 
+    @Query("SELECT * FROM notes WHERE isDeleted = 1")
+    suspend fun getTrashNotesList(): List<NoteEntity>
+
     @Query("DELETE FROM notes WHERE isDeleted = 1")
     suspend fun clearTrash()
 }

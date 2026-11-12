@@ -1,6 +1,8 @@
 package com.techvisiondz.notey.data.repository
 
+import com.techvisiondz.notey.data.local.AttachmentDao
 import com.techvisiondz.notey.data.local.NoteDao
+import java.io.File
 import com.techvisiondz.notey.data.local.NoteEntity
 import com.techvisiondz.notey.data.local.toDomain
 import com.techvisiondz.notey.data.local.toEntity
@@ -17,6 +19,7 @@ import kotlinx.coroutines.withContext
 
 class NoteRepositoryImpl(
     private val noteDao: NoteDao,
+    private val attachmentDao: AttachmentDao? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis
 ) : NoteRepository {
@@ -82,6 +85,13 @@ class NoteRepositoryImpl(
     }
 
     override suspend fun permanentlyDelete(id: String) = withContext(ioDispatcher) {
+        attachmentDao?.let { dao ->
+            val attachments = dao.getAttachmentsForNote(id)
+            attachments.forEach { entity ->
+                runCatching { File(entity.uri).delete() }
+            }
+            dao.deleteAttachmentsForNote(id)
+        }
         noteDao.permanentlyDelete(id)
     }
 
@@ -98,6 +108,15 @@ class NoteRepositoryImpl(
     }
 
     override suspend fun clearTrash() = withContext(ioDispatcher) {
+        attachmentDao?.let { dao ->
+            val trashedNotes = noteDao.getTrashNotesList()
+            trashedNotes.forEach { note ->
+                val attachments = dao.getAttachmentsForNote(note.id)
+                attachments.forEach { entity ->
+                    runCatching { File(entity.uri).delete() }
+                }
+            }
+        }
         noteDao.clearTrash()
     }
 

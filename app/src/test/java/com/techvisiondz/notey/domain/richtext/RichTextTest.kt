@@ -105,4 +105,11 @@ class RichTextTest {
         val inline = RichText.parseInline(malformed)
         assertEquals(malformed, inline.text)
     }
+
+    @Test
+    fun `toPlainText strips inline image markdown for previews`() {
+        val content = "Here is an image: ![photo.jpg](/path/to/photo.jpg)"
+        val plain = RichText.toPlainText(content)
+        assertEquals("Here is an image: [Image: photo.jpg]", plain)
+    }
 }

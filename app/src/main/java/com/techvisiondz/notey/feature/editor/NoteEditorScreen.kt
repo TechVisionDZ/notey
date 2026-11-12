@@ -1,18 +1,23 @@
 package com.techvisiondz.notey.feature.editor
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +29,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatBold
@@ -60,13 +69,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -75,11 +91,14 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.techvisiondz.notey.domain.model.Attachment
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.richtext.BlockType
 import com.techvisiondz.notey.domain.richtext.RichText
+import kotlinx.coroutines.launch
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,8 +109,11 @@ fun NoteEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var folderMenuExpanded by remember { mutableStateOf(false) }
+    var attachmentToDelete by remember { mutableStateOf<Attachment?>(null) }
+    var viewingImageIndex by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -134,6 +156,10 @@ fun NoteEditorScreen(
 
     BackHandler(enabled = !uiState.isSaving) {
         requestClose()
+    }
+
+    val imageAttachments = remember(uiState.attachments) {
+        uiState.attachments.filter { it.type == AttachmentType.IMAGE }
     }
 
     Scaffold(
@@ -341,19 +367,41 @@ fun NoteEditorScreen(
                         uiState.attachments.forEach { attachment ->
                             AttachmentCard(
                                 attachment = attachment,
-                                onDelete = { viewModel.deleteAttachment(attachment.id) },
+                                onDelete = { attachmentToDelete = attachment },
+                                onInsertInline = if (attachment.type == AttachmentType.IMAGE) {
+                                    { viewModel.insertInlineImage(attachment) }
+                                } else null,
                                 onClick = {
-                                    val file = File(attachment.uri)
-                                    val uri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        file
-                                    )
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, attachment.mimeType)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    if (attachment.type == AttachmentType.IMAGE) {
+                                        val idx = imageAttachments.indexOfFirst { it.id == attachment.id }
+                                        if (idx != -1) viewingImageIndex = idx
+                                    } else {
+                                        val file = File(attachment.uri)
+                                        if (!file.exists()) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Attachment file not found.")
+                                            }
+                                        } else {
+                                            runCatching {
+                                                val uri = FileProvider.getUriForFile(
+                                                    context,
+                                                    "${context.packageName}.fileprovider",
+                                                    file
+                                                )
+                                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri, "application/pdf")
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(intent)
+                                            }.onFailure {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar(
+                                                        "No app found to open PDF files. Please install a PDF viewer."
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                    runCatching { context.startActivity(intent) }
                                 }
                             )
                         }
@@ -471,6 +519,37 @@ fun NoteEditorScreen(
         }
     }
 
+    if (viewingImageIndex != null) {
+        FullScreenImageViewer(
+            images = imageAttachments,
+            initialIndex = viewingImageIndex!!,
+            onDismiss = { viewingImageIndex = null }
+        )
+    }
+
+    if (attachmentToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { attachmentToDelete = null },
+            title = { Text("Delete attachment?") },
+            text = { Text("The file \"${attachmentToDelete?.name}\" will be permanently removed.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        attachmentToDelete?.let { viewModel.deleteAttachment(it.id) }
+                        attachmentToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { attachmentToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
@@ -499,11 +578,15 @@ fun NoteEditorScreen(
 private fun AttachmentCard(
     attachment: Attachment,
     onDelete: () -> Unit,
+    onInsertInline: (() -> Unit)?,
     onClick: () -> Unit
 ) {
+    val fileExists = remember(attachment.uri) { File(attachment.uri).exists() }
+
     Surface(
         modifier = Modifier
-            .size(width = 120.dp, height = 100.dp)
+            .width(140.dp)
+            .height(110.dp)
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -517,17 +600,24 @@ private fun AttachmentCard(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (attachment.type == AttachmentType.IMAGE) {
+                if (!fileExists) {
+                    Icon(
+                        imageVector = Icons.Default.BrokenImage,
+                        contentDescription = "Missing file",
+                        modifier = Modifier.size(32.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                } else if (attachment.type == AttachmentType.IMAGE) {
                     val bitmap = remember(attachment.uri) {
-                        runCatching { BitmapFactory.decodeFile(attachment.uri) }.getOrNull()
+                        decodeSampledBitmapFromFile(attachment.uri, 240, 200)
                     }
                     if (bitmap != null) {
                         Image(
                             bitmap = bitmap.asImageBitmap(),
                             contentDescription = attachment.name,
                             modifier = Modifier
-                                .size(48.dp)
-                                .padding(bottom = 4.dp)
+                                .size(44.dp)
+                                .padding(bottom = 2.dp)
                         )
                     } else {
                         Icon(
@@ -551,19 +641,197 @@ private fun AttachmentCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Text(
+                    text = if (fileExists) formatFileSize(attachment.sizeBytes) else "Missing",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (fileExists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                )
             }
-            IconButton(
-                onClick = onDelete,
+
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(24.dp)
+                    .padding(2.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete attachment",
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (onInsertInline != null && fileExists) {
+                    IconButton(
+                        onClick = onInsertInline,
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddPhotoAlternate,
+                            contentDescription = "Insert inline",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete attachment",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullScreenImageViewer(
+    images: List<Attachment>,
+    initialIndex: Int,
+    onDismiss: () -> Unit
+) {
+    if (images.isEmpty()) return
+
+    var currentIndex by rememberSaveable { mutableIntStateOf(initialIndex.coerceIn(0, images.lastIndex)) }
+    val currentImage = images[currentIndex]
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color.Black.copy(alpha = 0.95f)
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                var scale by remember(currentIndex) { mutableFloatStateOf(1f) }
+                var offset by remember(currentIndex) { mutableStateOf(Offset.Zero) }
+
+                val bitmap = remember(currentImage.uri) {
+                    decodeSampledBitmapFromFile(currentImage.uri, 1920, 1080)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(currentIndex) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(1f, 5f)
+                                offset = if (scale > 1f) {
+                                    Offset(offset.x + pan.x, offset.y + pan.y)
+                                } else {
+                                    Offset.Zero
+                                }
+                            }
+                        }
+                        .pointerInput(currentIndex) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    if (scale > 1f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = currentImage.name,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = scale,
+                                    scaleY = scale,
+                                    translationX = offset.x,
+                                    translationY = offset.y
+                                )
+                        )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BrokenImage,
+                                contentDescription = "Missing file",
+                                modifier = Modifier.size(64.dp),
+                                tint = Color.White
+                            )
+                            Text(
+                                text = "Unable to load image",
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close viewer",
+                            tint = Color.White
+                        )
+                    }
+                    Text(
+                        text = "${currentIndex + 1} / ${images.size}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.size(48.dp))
+                }
+
+                if (images.size > 1) {
+                    if (currentIndex > 0) {
+                        IconButton(
+                            onClick = {
+                                scale = 1f
+                                offset = Offset.Zero
+                                currentIndex -= 1
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Previous image",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                    }
+                    if (currentIndex < images.lastIndex) {
+                        IconButton(
+                            onClick = {
+                                scale = 1f
+                                offset = Offset.Zero
+                                currentIndex += 1
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Next image",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -588,4 +856,38 @@ private fun MissingNote(
             Text("Go back")
         }
     }
+}
+
+private fun decodeSampledBitmapFromFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
+    if (!File(path).exists()) return null
+    return runCatching {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, options)
+        options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
+        options.inJustDecodeBounds = false
+        BitmapFactory.decodeFile(path, options)
+    }.getOrNull()
+}
+
+private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+    val height = options.outHeight
+    val width = options.outWidth
+    var inSampleSize = 1
+
+    if (height > reqHeight || width > reqWidth) {
+        val halfHeight = height / 2
+        val halfWidth = width / 2
+        while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+            inSampleSize *= 2
+        }
+    }
+    return inSampleSize
+}
+
+private fun formatFileSize(sizeBytes: Long): String {
+    if (sizeBytes <= 0) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB")
+    val digitGroups = (Math.log10(sizeBytes.toDouble()) / Math.log10(1024.0)).toInt().coerceIn(0, units.lastIndex)
+    val value = sizeBytes / Math.pow(1024.0, digitGroups.toDouble())
+    return if (digitGroups == 0) "$sizeBytes B" else String.format(Locale.US, "%.1f %s", value, units[digitGroups])
 }

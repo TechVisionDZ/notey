@@ -341,4 +341,28 @@ class NoteEditorViewModelTest {
 
         assertEquals("- [x] Buy milk", viewModel.uiState.value.content)
     }
+
+    @Test
+    fun `insertInlineImage inserts markdown at cursor position`() {
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        viewModel.start(null)
+
+        viewModel.onContentChange("Hello world")
+        viewModel.onSelectionChange(6, 6)
+
+        val attachment = com.techvisiondz.notey.domain.model.Attachment(
+            noteId = "1",
+            uri = "/path/to/image.png",
+            name = "image.png",
+            mimeType = "image/png",
+            sizeBytes = 100L,
+            type = com.techvisiondz.notey.domain.model.AttachmentType.IMAGE
+        )
+
+        viewModel.insertInlineImage(attachment)
+        assertTrue(viewModel.uiState.value.content.contains("![image.png](/path/to/image.png)"))
+    }
 }

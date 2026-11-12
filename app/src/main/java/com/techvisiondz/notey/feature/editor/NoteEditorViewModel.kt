@@ -204,6 +204,18 @@ class NoteEditorViewModel(
         }
     }
 
+    fun insertInlineImage(attachment: Attachment) {
+        val state = _uiState.value
+        val altText = attachment.name.ifBlank { "Image" }
+        val imageMarkdown = "![${altText}](${attachment.uri})\n"
+        val start = state.contentSelection.normalizedStart.coerceIn(0, state.content.length)
+        val before = state.content.substring(0, start)
+        val after = state.content.substring(start)
+        val newContent = before + imageMarkdown + after
+        val newCaret = start + imageMarkdown.length
+        updateContentAndSelection(newContent, RichTextSelection.at(newCaret))
+    }
+
     fun onTitleChange(title: String) {
         _uiState.update {
             it.copy(
