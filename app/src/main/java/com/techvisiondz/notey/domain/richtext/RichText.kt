@@ -118,7 +118,7 @@ object RichText {
                     index += UNDERLINE_MARKER.length
                 }
 
-                raw[index] == '*' && hasClosing(raw, ITALIC_MARKER, index + 1) -> {
+                raw[index] == '*' && (index + 1 >= raw.length || raw[index + 1] != '*') && hasClosing(raw, ITALIC_MARKER, index + 1) -> {
                     mask = mask xor ITALIC_MASK
                     index += 1
                 }
@@ -325,6 +325,67 @@ object RichText {
 
     private fun hasClosing(raw: String, marker: String, from: Int): Boolean =
         raw.indexOf(marker, from) >= 0
+
+    /**
+     * Handles automatic list/checklist continuation when the user presses Enter (inserts a newline).
+     */
+    fun handleListContinuation(oldContent: String, newContent: String, cursorPosition: Int): RichTextEdit {
+        if (newContent.length > oldContent.length && cursorPosition in 1..newContent.length && newContent[cursorPosition - 1] == '\n') {
+            val lines = newContent.split('\n').toMutableList()
+            val caretLineIndex = newContent.take(cursorPosition).count { it == '\n' }
+            if (caretLineIndex in 1..lines.indices.last) {
+                val previousLine = lines[caretLineIndex - 1]
+                val currentLine = lines[caretLineIndex]
+
+                when {
+                    checklistRegex.matchEntire(previousLine) != null -> {
+                        val match = checklistRegex.matchEntire(previousLine)!!
+                        val text = match.groupValues[2]
+                        if (text.isBlank()) {
+                            lines[caretLineIndex - 1] = ""
+                            val textNew = lines.joinToString("\n")
+                            return RichTextEdit(textNew, RichTextSelection.at(cursorPosition - previousLine.length - 1))
+                        } else {
+                            val prefix = "- [ ] "
+                            lines[caretLineIndex] = prefix + currentLine
+                            val textNew = lines.joinToString("\n")
+                            return RichTextEdit(textNew, RichTextSelection.at(cursorPosition + prefix.length))
+                        }
+                    }
+                    numberedRegex.matchEntire(previousLine) != null -> {
+                        val match = numberedRegex.matchEntire(previousLine)!!
+                        val number = match.groupValues[1].toIntOrNull() ?: 1
+                        val text = match.groupValues[2]
+                        if (text.isBlank()) {
+                            lines[caretLineIndex - 1] = ""
+                            val textNew = lines.joinToString("\n")
+                            return RichTextEdit(textNew, RichTextSelection.at(cursorPosition - previousLine.length - 1))
+                        } else {
+                            val prefix = "${number + 1}. "
+                            lines[caretLineIndex] = prefix + currentLine
+                            val textNew = lines.joinToString("\n")
+                            return RichTextEdit(textNew, RichTextSelection.at(cursorPosition + prefix.length))
+                        }
+                    }
+                    bulletRegex.matchEntire(previousLine) != null -> {
+                        val match = bulletRegex.matchEntire(previousLine)!!
+                        val text = match.groupValues[1]
+                        if (text.isBlank()) {
+                            lines[caretLineIndex - 1] = ""
+                            val textNew = lines.joinToString("\n")
+                            return RichTextEdit(textNew, RichTextSelection.at(cursorPosition - previousLine.length - 1))
+                        } else {
+                            val prefix = "- "
+                            lines[caretLineIndex] = prefix + currentLine
+                            val textNew = lines.joinToString("\n")
+                            return RichTextEdit(textNew, RichTextSelection.at(cursorPosition + prefix.length))
+                        }
+                    }
+                }
+            }
+        }
+        return RichTextEdit(newContent, RichTextSelection.at(cursorPosition))
+    }
 
     private fun masksToSpans(masks: List<Int>): List<InlineSpan> {
         if (masks.isEmpty()) return emptyList()

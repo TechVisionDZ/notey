@@ -85,4 +85,24 @@ class RichTextTest {
         val converted = RichText.toPlainText(plainTextContent)
         assertEquals(plainTextContent, converted)
     }
+
+    @Test
+    fun `handleListContinuation continues bullets and exits on empty line`() {
+        val old = "- Item 1"
+        val newContent = "- Item 1\n"
+        val edit = RichText.handleListContinuation(old, newContent, newContent.length)
+        assertEquals("- Item 1\n- ", edit.text)
+
+        val oldEmpty = "- "
+        val newEmpty = "- \n"
+        val editEmpty = RichText.handleListContinuation(oldEmpty, newEmpty, newEmpty.length)
+        assertEquals("\n", editEmpty.text)
+    }
+
+    @Test
+    fun `malformed markup does not crash and parses safely`() {
+        val malformed = "**Unclosed bold"
+        val inline = RichText.parseInline(malformed)
+        assertEquals(malformed, inline.text)
+    }
 }

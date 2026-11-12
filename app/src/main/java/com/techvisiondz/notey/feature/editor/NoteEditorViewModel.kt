@@ -156,13 +156,16 @@ class NoteEditorViewModel(
         }
     }
 
-    fun onContentChange(content: String) {
+    fun onContentChange(content: String, cursorPosition: Int = content.length) {
+        val currentState = _uiState.value
+        val edit = RichText.handleListContinuation(currentState.content, content, cursorPosition)
         _uiState.update {
             it.copy(
-                content = content,
+                content = edit.text,
+                contentSelection = edit.selection,
                 hasChanges = hasChanges(
                     title = it.title,
-                    content = content,
+                    content = edit.text,
                     folderId = it.folderId,
                     tagIds = it.selectedTagIds
                 )

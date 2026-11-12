@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.techvisiondz.notey.domain.richtext.BlockType
 import com.techvisiondz.notey.domain.richtext.RichText
+import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -274,38 +275,44 @@ fun NoteEditorScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    tonalElevation = 1.dp
                 ) {
-                    IconButton(onClick = viewModel::toggleBold, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.FormatBold, contentDescription = "Bold")
-                    }
-                    IconButton(onClick = viewModel::toggleItalic, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.FormatItalic, contentDescription = "Italic")
-                    }
-                    IconButton(onClick = viewModel::toggleUnderline, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.FormatUnderlined, contentDescription = "Underline")
-                    }
-                    HorizontalDivider(
+                    Row(
                         modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    IconButton(onClick = viewModel::toggleBulletList, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Bullet list")
-                    }
-                    IconButton(onClick = viewModel::toggleNumberedList, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.FormatListNumbered, contentDescription = "Numbered list")
-                    }
-                    IconButton(onClick = viewModel::toggleChecklist, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.TaskAlt, contentDescription = "Checklist")
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = viewModel::toggleBold, enabled = !uiState.isSaving) {
+                            Icon(Icons.Default.FormatBold, contentDescription = "Bold")
+                        }
+                        IconButton(onClick = viewModel::toggleItalic, enabled = !uiState.isSaving) {
+                            Icon(Icons.Default.FormatItalic, contentDescription = "Italic")
+                        }
+                        IconButton(onClick = viewModel::toggleUnderline, enabled = !uiState.isSaving) {
+                            Icon(Icons.Default.FormatUnderlined, contentDescription = "Underline")
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .width(1.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        IconButton(onClick = viewModel::toggleBulletList, enabled = !uiState.isSaving) {
+                            Icon(Icons.Default.FormatListBulleted, contentDescription = "Bullet list")
+                        }
+                        IconButton(onClick = viewModel::toggleNumberedList, enabled = !uiState.isSaving) {
+                            Icon(Icons.Default.FormatListNumbered, contentDescription = "Numbered list")
+                        }
+                        IconButton(onClick = viewModel::toggleChecklist, enabled = !uiState.isSaving) {
+                            Icon(Icons.Default.TaskAlt, contentDescription = "Checklist")
+                        }
                     }
                 }
 
@@ -322,7 +329,7 @@ fun NoteEditorScreen(
                 OutlinedTextField(
                     value = textFieldValue,
                     onValueChange = { newValue ->
-                        viewModel.onContentChange(newValue.text)
+                        viewModel.onContentChange(newValue.text, newValue.selection.end)
                         viewModel.onSelectionChange(newValue.selection.start, newValue.selection.end)
                     },
                     modifier = Modifier
