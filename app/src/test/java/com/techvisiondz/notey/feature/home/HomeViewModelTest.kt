@@ -1,6 +1,9 @@
 package com.techvisiondz.notey.feature.home
 
+import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
+import com.techvisiondz.notey.domain.model.Tag
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
 import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.testing.FakeNoteRepository
@@ -290,7 +293,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `folder selection filters notes and preserves tag filters`() = runTest(
+    fun `folder and tag destinations are mutually exclusive`() = runTest(
         mainDispatcherRule.dispatcher.scheduler
     ) {
         val repository = FakeNoteRepository(
@@ -314,15 +317,21 @@ class HomeViewModelTest {
         viewModel.selectFolder("work")
         advanceUntilIdle()
         assertEquals(setOf("work-1", "work-2"), viewModel.uiState.value.notes.map { it.id }.toSet())
+        assertEquals("work", viewModel.uiState.value.selectedFolderId)
+        assertNull(viewModel.uiState.value.selectedTagId)
 
         viewModel.selectTag("urgent")
         advanceUntilIdle()
         assertEquals(listOf("work-1"), viewModel.uiState.value.notes.map { it.id })
+        assertNull(viewModel.uiState.value.selectedFolderId)
+        assertEquals("urgent", viewModel.uiState.value.selectedTagId)
 
+        viewModel.selectFolder("work")
         viewModel.selectFolder(null)
-        viewModel.selectTag(null)
         advanceUntilIdle()
         assertEquals(4, viewModel.uiState.value.notes.size)
+        assertNull(viewModel.uiState.value.selectedFolderId)
+        assertNull(viewModel.uiState.value.selectedTagId)
     }
 
     @Test
@@ -382,5 +391,214 @@ class HomeViewModelTest {
 
         assertEquals(1, viewModel.uiState.value.folders.size)
         assertEquals(1, viewModel.uiState.value.tags.size)
+    }
+
+    @Test
+    fun `section selection clears folder and tag destinations`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val repository = FakeNoteRepository(
+            listOf(testNote(id = "work", folderId = "work", isFavorite = true))
+        )
+        repository.noteTagIds["work"] = setOf("urgent")
+        val viewModel = HomeViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.selectTag("urgent")
+        advanceUntilIdle()
+        assertEquals("urgent", viewModel.uiState.value.selectedTagId)
+
+        viewModel.setFilter(NoteFilter.FAVORITES)
+        advanceUntilIdle()
+
+        assertEquals(NoteFilter.FAVORITES, viewModel.uiState.value.currentFilter)
+        assertNull(viewModel.uiState.value.selectedFolderId)
+        assertNull(viewModel.uiState.value.selectedTagId)
+        assertEquals(listOf("work"), viewModel.uiState.value.notes.map { it.id })
+    }
+
+    @Test
+    fun `destination title reflects the active destination`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val folder = Folder(id = "work", name = "Work")
+        val tag = Tag(id = "urgent", name = "Urgent")
+        val organization = FakeOrganizationRepository(
+            initialFolders = listOf(folder),
+            initialTags = listOf(tag)
+        )
+        val viewModel = HomeViewModel(
+            NoteUseCases(FakeNoteRepository(listOf(testNote(id = "1")))),
+            OrganizationUseCases(organization)
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        assertEquals("All notes", viewModel.uiState.value.destinationTitle)
+
+        viewModel.selectFolder(folder.id)
+        advanceUntilIdle()
+        assertEquals("Work", viewModel.uiState.value.destinationTitle)
+
+        viewModel.selectTag(tag.id)
+        advanceUntilIdle()
+        assertEquals("Urgent", viewModel.uiState.value.destinationTitle)
+
+        viewModel.setFilter(NoteFilter.TRASH)
+        advanceUntilIdle()
+        assertEquals("Trash", viewModel.uiState.value.destinationTitle)
+    }
+
+    @Test
+    fun `all sort orders reorder the note list`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val repository = FakeNoteRepository(
+            listOf(
+                testNote(id = "beta", title = "Beta", createdAt = 2_000L, updatedAt = 1_000L),
+                testNote(id = "alpha", title = "alpha", createdAt = 1_000L, updatedAt = 3_000L),
+                testNote(id = "gamma", title = "Gamma", createdAt = 3_000L, updatedAt = 2_000L)
+            )
+        )
+        val viewModel = HomeViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        assertEquals(NoteSortOrder.RECENTLY_MODIFIED, viewModel.uiState.value.sortOrder)
+        assertEquals(listOf("alpha", "gamma", "beta"), viewModel.uiState.value.notes.map { it.id })
+
+        viewModel.setSortOrder(NoteSortOrder.RECENTLY_CREATED)
+        advanceUntilIdle()
+        assertEquals(listOf("gamma", "beta", "alpha"), viewModel.uiState.value.notes.map { it.id })
+
+        viewModel.setSortOrder(NoteSortOrder.TITLE_ASCENDING)
+        advanceUntilIdle()
+        assertEquals(listOf("alpha", "beta", "gamma"), viewModel.uiState.value.notes.map { it.id })
+
+        viewModel.setSortOrder(NoteSortOrder.TITLE_DESCENDING)
+        advanceUntilIdle()
+        assertEquals(listOf("gamma", "beta", "alpha"), viewModel.uiState.value.notes.map { it.id })
+    }
+
+    @Test
+    fun `pinned notes stay first in all notes and favorites`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val repository = FakeNoteRepository(
+            listOf(
+                testNote(id = "pinned", title = "Zulu", isPinned = true, isFavorite = true),
+                testNote(id = "plain", title = "Alpha", isFavorite = true),
+                testNote(id = "archived-pinned", title = "Zulu", isPinned = true, isArchived = true),
+                testNote(id = "archived", title = "Alpha", isArchived = true)
+            )
+        )
+        val viewModel = HomeViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        viewModel.setSortOrder(NoteSortOrder.TITLE_ASCENDING)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("pinned", "plain"),
+            viewModel.uiState.value.notes.map { it.id }
+        )
+
+        viewModel.setFilter(NoteFilter.FAVORITES)
+        advanceUntilIdle()
+        assertEquals(
+            listOf("pinned", "plain"),
+            viewModel.uiState.value.notes.map { it.id }
+        )
+
+        viewModel.setFilter(NoteFilter.ARCHIVED)
+        advanceUntilIdle()
+        assertEquals(
+            listOf("archived", "archived-pinned"),
+            viewModel.uiState.value.notes.map { it.id }
+        )
+    }
+
+    @Test
+    fun `search and sort combine with a folder destination`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val repository = FakeNoteRepository(
+            listOf(
+                testNote(id = "zebra", title = "Zebra note", folderId = "work"),
+                testNote(id = "apple", title = "Apple note", folderId = "work"),
+                testNote(id = "other", title = "Apple other", folderId = "work"),
+                testNote(id = "unfiled", title = "Apple note")
+            )
+        )
+        val viewModel = HomeViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.selectFolder("work")
+        viewModel.updateSearchQuery("note")
+        viewModel.setSortOrder(NoteSortOrder.TITLE_ASCENDING)
+        advanceUntilIdle()
+
+        assertEquals(listOf("apple", "zebra"), viewModel.uiState.value.notes.map { it.id })
+    }
+
+    @Test
+    fun `clear filters resets search and destination`() = runTest(
+        mainDispatcherRule.dispatcher.scheduler
+    ) {
+        val repository = FakeNoteRepository(
+            listOf(
+                testNote(id = "1", title = "Match", folderId = "work"),
+                testNote(id = "2", title = "Other")
+            )
+        )
+        repository.noteTagIds["1"] = setOf("urgent")
+        val viewModel = HomeViewModel(
+            NoteUseCases(repository),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.selectFolder("work")
+        viewModel.selectTag("urgent")
+        viewModel.updateSearchQuery("match")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hasActiveFilters)
+
+        viewModel.clearFilters()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.searchQuery)
+        assertEquals(NoteFilter.ALL, state.currentFilter)
+        assertNull(state.selectedFolderId)
+        assertNull(state.selectedTagId)
+        assertFalse(state.hasActiveFilters)
+        assertEquals(2, state.notes.size)
     }
 }

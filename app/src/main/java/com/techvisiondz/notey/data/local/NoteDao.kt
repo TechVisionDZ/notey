@@ -113,6 +113,7 @@ interface NoteDao {
     /**
      * Single query for the home list. [section] is 0=all, 1=favorites,
      * 2=archived, 3=trash. Passing null folder/tag disables that filter.
+     * [sort] is 0=modified, 1=created, 2=title A-Z, 3=title Z-A.
      */
     @Query(
         """
@@ -129,6 +130,10 @@ interface NoteDao {
         AND (:query = '' OR INSTR(LOWER(notes.title), LOWER(:query)) > 0
              OR INSTR(LOWER(notes.content), LOWER(:query)) > 0)
         ORDER BY (CASE WHEN :section <= 1 THEN notes.isPinned ELSE 0 END) DESC,
+                 CASE WHEN :sort = 0 THEN notes.updatedAt END DESC,
+                 CASE WHEN :sort = 1 THEN notes.createdAt END DESC,
+                 CASE WHEN :sort = 2 THEN LOWER(notes.title) END ASC,
+                 CASE WHEN :sort = 3 THEN LOWER(notes.title) END DESC,
                  notes.updatedAt DESC
         """
     )
@@ -136,7 +141,8 @@ interface NoteDao {
         section: Int,
         query: String,
         folderId: String?,
-        tagId: String?
+        tagId: String?,
+        sort: Int
     ): Flow<List<NoteEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

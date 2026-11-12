@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.model.Tag
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
 import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
@@ -27,13 +28,44 @@ data class HomeUiState(
     val currentFilter: NoteFilter = NoteFilter.ALL,
     val selectedFolderId: String? = null,
     val selectedTagId: String? = null,
+    val sortOrder: NoteSortOrder = NoteSortOrder.RECENTLY_MODIFIED,
     val folders: List<Folder> = emptyList(),
     val tags: List<Tag> = emptyList(),
     val notes: List<Note> = emptyList(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val canRetry: Boolean = false
-)
+) {
+    val destinationTitle: String
+        get() = when {
+            selectedFolderId != null ->
+                folders.firstOrNull { it.id == selectedFolderId }?.name ?: "Folder"
+
+            selectedTagId != null ->
+                tags.firstOrNull { it.id == selectedTagId }?.name ?: "Tag"
+
+            currentFilter == NoteFilter.FAVORITES -> "Favorites"
+            currentFilter == NoteFilter.ARCHIVED -> "Archived"
+            currentFilter == NoteFilter.TRASH -> "Trash"
+            else -> "All notes"
+        }
+
+    val destinationSubtitle: String
+        get() = when {
+            selectedFolderId != null -> "Folder"
+            selectedTagId != null -> "Tag"
+            else -> "Local notes"
+        }
+
+    val isTrash: Boolean
+        get() = currentFilter == NoteFilter.TRASH
+
+    val hasActiveFilters: Boolean
+        get() = searchQuery.isNotBlank() ||
+            currentFilter != NoteFilter.ALL ||
+            selectedFolderId != null ||
+            selectedTagId != null
+}
 
 class HomeViewModel(
     private val useCases: NoteUseCases,
@@ -44,6 +76,7 @@ class HomeViewModel(
     private val currentFilter = MutableStateFlow(NoteFilter.ALL)
     private val selectedFolderId = MutableStateFlow<String?>(null)
     private val selectedTagId = MutableStateFlow<String?>(null)
+    private val sortOrder = MutableStateFlow(NoteSortOrder.RECENTLY_MODIFIED)
     private val refreshTrigger = MutableStateFlow(0)
     private val error = MutableStateFlow<UiError?>(null)
 
@@ -51,7 +84,8 @@ class HomeViewModel(
         val query: String = "",
         val filter: NoteFilter = NoteFilter.ALL,
         val folderId: String? = null,
-        val tagId: String? = null
+        val tagId: String? = null,
+        val sortOrder: NoteSortOrder = NoteSortOrder.RECENTLY_MODIFIED
     )
 
     private data class NotesSnapshot(
@@ -73,9 +107,16 @@ class HomeViewModel(
         searchQuery,
         currentFilter,
         selectedFolderId,
-        selectedTagId
-    ) { query, filter, folderId, tagId ->
-        Selection(query = query, filter = filter, folderId = folderId, tagId = tagId)
+        selectedTagId,
+        sortOrder
+    ) { query, filter, folderId, tagId, sort ->
+        Selection(
+            query = query,
+            filter = filter,
+            folderId = folderId,
+            tagId = tagId,
+            sortOrder = sort
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,7 +126,8 @@ class HomeViewModel(
                 selected.query,
                 selected.filter,
                 selected.folderId,
-                selected.tagId
+                selected.tagId,
+                selected.sortOrder
             )
                 .map { notes -> NotesSnapshot(notes = notes, isLoading = false) }
                 .onStart { emit(NotesSnapshot(isLoading = true)) }
@@ -135,6 +177,7 @@ class HomeViewModel(
             currentFilter = selected.filter,
             selectedFolderId = selected.folderId,
             selectedTagId = selected.tagId,
+            sortOrder = selected.sortOrder,
             folders = organization.folders,
             tags = organization.tags,
             notes = snapshot.notes,
@@ -156,16 +199,37 @@ class HomeViewModel(
         searchQuery.value = ""
     }
 
+    /** Resets search and returns to All notes. */
+    fun clearFilters() {
+        searchQuery.value = ""
+        currentFilter.value = NoteFilter.ALL
+        selectedFolderId.value = null
+        selectedTagId.value = null
+    }
+
+    fun setSortOrder(order: NoteSortOrder) {
+        sortOrder.value = order
+    }
+
+    /** Section destinations clear folder/tag selection to avoid ambiguity. */
     fun setFilter(filter: NoteFilter) {
         currentFilter.value = filter
+        selectedFolderId.value = null
+        selectedTagId.value = null
     }
 
+    /** Folder destinations show active notes in that folder. */
     fun selectFolder(folderId: String?) {
+        currentFilter.value = NoteFilter.ALL
         selectedFolderId.value = folderId
+        selectedTagId.value = null
     }
 
+    /** Tag destinations show active notes with that tag. */
     fun selectTag(tagId: String?) {
+        currentFilter.value = NoteFilter.ALL
         selectedTagId.value = tagId
+        selectedFolderId.value = null
     }
 
     fun createFolder(name: String) = performAction {

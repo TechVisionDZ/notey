@@ -2,6 +2,7 @@ package com.techvisiondz.notey.testing
 
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.repository.NoteRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,14 +83,15 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
         query: String,
         filter: NoteFilter,
         folderId: String?,
-        tagId: String?
+        tagId: String?,
+        sortOrder: NoteSortOrder
     ): Flow<List<Note>> = observe { all ->
         all.filter { note ->
             note.matchesSection(filter) &&
                 note.matches(query) &&
                 (folderId == null || note.folderId == folderId) &&
                 (tagId == null || tagId in noteTagIds[note.id].orEmpty())
-        }.sortedFor(filter)
+        }.sortedFor(filter, sortOrder)
     }
 
     override suspend fun saveNote(note: Note) = mutate { all ->
@@ -170,9 +172,23 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
         NoteFilter.TRASH -> isDeleted
     }
 
-    private fun List<Note>.sortedFor(filter: NoteFilter): List<Note> =
-        if (filter == NoteFilter.ALL) sortedForActive()
-        else sortedByDescending { it.updatedAt }
+    private fun List<Note>.sortedFor(
+        filter: NoteFilter,
+        sortOrder: NoteSortOrder
+    ): List<Note> {
+        val comparator: Comparator<Note> = when (sortOrder) {
+            NoteSortOrder.RECENTLY_MODIFIED -> compareByDescending { it.updatedAt }
+            NoteSortOrder.RECENTLY_CREATED -> compareByDescending { it.createdAt }
+            NoteSortOrder.TITLE_ASCENDING -> compareBy { it.title.lowercase() }
+            NoteSortOrder.TITLE_DESCENDING -> compareByDescending { it.title.lowercase() }
+        }
+        val pinAware = if (filter == NoteFilter.ALL || filter == NoteFilter.FAVORITES) {
+            compareByDescending<Note> { it.isPinned }.then(comparator)
+        } else {
+            comparator
+        }
+        return sortedWith(pinAware)
+    }
 
     private fun List<Note>.sortedForActive(): List<Note> =
         sortedWith(

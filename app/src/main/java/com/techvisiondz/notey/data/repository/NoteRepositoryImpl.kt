@@ -6,6 +6,7 @@ import com.techvisiondz.notey.data.local.toDomain
 import com.techvisiondz.notey.data.local.toEntity
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.repository.NoteRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -49,13 +50,15 @@ class NoteRepositoryImpl(
         query: String,
         filter: NoteFilter,
         folderId: String?,
-        tagId: String?
+        tagId: String?,
+        sortOrder: NoteSortOrder
     ): Flow<List<Note>> =
         noteDao.observeOrganizedNotes(
             section = filter.section,
             query = query.trim(),
             folderId = folderId,
-            tagId = tagId
+            tagId = tagId,
+            sort = sortOrder.ordinal
         ).mapToDomain()
 
     override suspend fun getNoteById(id: String): Note? = withContext(ioDispatcher) {

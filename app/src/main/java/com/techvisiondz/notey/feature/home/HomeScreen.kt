@@ -1,17 +1,18 @@
 package com.techvisiondz.notey.feature.home
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -21,32 +22,41 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -57,12 +67,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,11 +90,13 @@ import androidx.compose.ui.unit.dp
 import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.model.Tag
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +112,10 @@ fun HomeScreen(
     var pendingPermanentDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEmptyTrashDialog by rememberSaveable { mutableStateOf(false) }
     var showOrganizationDialog by rememberSaveable { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    val closeDrawer = { scope.launch { drawerState.close() } }
 
     LaunchedEffect(uiState.errorMessage, uiState.canRetry) {
         val message = uiState.errorMessage ?: return@LaunchedEffect
@@ -114,168 +132,193 @@ fun HomeScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Notey",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Local notes",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            HomeDrawer(
+                uiState = uiState,
+                onSectionSelected = { filter ->
+                    viewModel.setFilter(filter)
+                    closeDrawer()
                 },
-                actions = {
-                    if (uiState.currentFilter == NoteFilter.TRASH && uiState.notes.isNotEmpty()) {
-                        IconButton(onClick = { showEmptyTrashDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Empty trash"
-                            )
-                        }
-                    }
+                onFolderSelected = { folderId ->
+                    viewModel.selectFolder(folderId)
+                    closeDrawer()
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateNote,
-                modifier = Modifier.semantics {
-                    contentDescription = "Create new note"
+                onTagSelected = { tagId ->
+                    viewModel.selectTag(tagId)
+                    closeDrawer()
+                },
+                onManageOrganization = {
+                    showOrganizationDialog = true
+                    closeDrawer()
                 }
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add note"
-                )
-            }
+            )
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search notes...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null
-                    )
-                },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = viewModel::clearSearch) {
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear search"
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Open navigation"
                             )
                         }
+                    },
+                    title = {
+                        Column {
+                            Text(
+                                text = uiState.destinationTitle,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = uiState.destinationSubtitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    actions = {
+                        if (uiState.hasActiveFilters) {
+                            IconButton(onClick = viewModel::clearFilters) {
+                                Icon(
+                                    imageVector = Icons.Default.FilterAltOff,
+                                    contentDescription = "Clear search and filters"
+                                )
+                            }
+                        }
+                        if (uiState.isTrash && uiState.notes.isNotEmpty()) {
+                            IconButton(onClick = { showEmptyTrashDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Empty trash"
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = onCreateNote,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Create new note"
                     }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = { keyboardController?.hide() }
-                ),
-                shape = MaterialTheme.shapes.medium
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = uiState.currentFilter == NoteFilter.ALL,
-                    onClick = { viewModel.setFilter(NoteFilter.ALL) },
-                    label = { Text("All") }
-                )
-                FilterChip(
-                    selected = uiState.currentFilter == NoteFilter.FAVORITES,
-                    onClick = { viewModel.setFilter(NoteFilter.FAVORITES) },
-                    label = { Text("Favorites") }
-                )
-                FilterChip(
-                    selected = uiState.currentFilter == NoteFilter.ARCHIVED,
-                    onClick = { viewModel.setFilter(NoteFilter.ARCHIVED) },
-                    label = { Text("Archived") }
-                )
-                FilterChip(
-                    selected = uiState.currentFilter == NoteFilter.TRASH,
-                    onClick = { viewModel.setFilter(NoteFilter.TRASH) },
-                    label = { Text("Trash") }
-                )
-            }
-
-            OrganizationSection(
-                label = "Folders",
-                allLabel = "All folders",
-                items = uiState.folders.map { it.id to it.name },
-                selectedId = uiState.selectedFolderId,
-                onSelect = viewModel::selectFolder,
-                onManage = { showOrganizationDialog = true }
-            )
-
-            OrganizationSection(
-                label = "Tags",
-                allLabel = "All tags",
-                items = uiState.tags.map { it.id to it.name },
-                selectedId = uiState.selectedTagId,
-                onSelect = viewModel::selectTag,
-                onManage = { showOrganizationDialog = true }
-            )
-
-            when {
-                uiState.isLoading -> LoadingState()
-                uiState.notes.isEmpty() -> EmptyState(
-                    filter = uiState.currentFilter,
-                    isSearching = uiState.searchQuery.isNotBlank(),
-                    isOrganized = uiState.selectedFolderId != null ||
-                        uiState.selectedTagId != null
-                )
-
-                else -> LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalItemSpacing = 8.dp
                 ) {
-                    items(uiState.notes, key = { it.id }) { note ->
-                        NoteCard(
-                            note = note,
-                            isTrash = uiState.currentFilter == NoteFilter.TRASH,
-                            onClick = {
-                                if (uiState.currentFilter != NoteFilter.TRASH) {
-                                    onOpenNote(note.id)
-                                }
-                            },
-                            onPinClick = { viewModel.togglePin(note) },
-                            onFavoriteClick = { viewModel.toggleFavorite(note) },
-                            onArchiveClick = { viewModel.toggleArchive(note) },
-                            onDeleteClick = { viewModel.moveToTrash(note.id) },
-                            onRestoreClick = { viewModel.restoreFromTrash(note.id) },
-                            onPermanentDeleteClick = { pendingPermanentDeleteId = note.id }
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add note"
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = viewModel::updateSearchQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Search notes...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null
                         )
+                    },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = viewModel::clearSearch) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Clear search"
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = { keyboardController?.hide() }
+                    ),
+                    shape = MaterialTheme.shapes.medium
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            uiState.isLoading -> "Loading notes…"
+                            uiState.notes.size == 1 -> "1 note"
+                            else -> "${uiState.notes.size} notes"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SortControl(
+                        sortOrder = uiState.sortOrder,
+                        onSortSelected = viewModel::setSortOrder
+                    )
+                }
+
+                when {
+                    uiState.isLoading -> LoadingState()
+                    uiState.notes.isEmpty() -> EmptyState(
+                        filter = uiState.currentFilter,
+                        isSearching = uiState.searchQuery.isNotBlank(),
+                        destinationName = when {
+                            uiState.selectedFolderId != null -> uiState.destinationTitle
+                            uiState.selectedTagId != null -> uiState.destinationTitle
+                            else -> null
+                        },
+                        destinationKind = when {
+                            uiState.selectedFolderId != null -> "folder"
+                            uiState.selectedTagId != null -> "tag"
+                            else -> null
+                        }
+                    )
+
+                    else -> LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Fixed(2),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalItemSpacing = 8.dp
+                    ) {
+                        items(uiState.notes, key = { it.id }) { note ->
+                            NoteCard(
+                                note = note,
+                                isTrash = uiState.currentFilter == NoteFilter.TRASH,
+                                onClick = {
+                                    if (uiState.currentFilter != NoteFilter.TRASH) {
+                                        onOpenNote(note.id)
+                                    }
+                                },
+                                onPinClick = { viewModel.togglePin(note) },
+                                onFavoriteClick = { viewModel.toggleFavorite(note) },
+                                onArchiveClick = { viewModel.toggleArchive(note) },
+                                onDeleteClick = { viewModel.moveToTrash(note.id) },
+                                onRestoreClick = { viewModel.restoreFromTrash(note.id) },
+                                onPermanentDeleteClick = { pendingPermanentDeleteId = note.id }
+                            )
+                        }
                     }
                 }
             }
@@ -353,58 +396,231 @@ fun HomeScreen(
 }
 
 @Composable
-private fun OrganizationSection(
-    label: String,
-    allLabel: String,
-    items: List<Pair<String, String>>,
-    selectedId: String?,
-    onSelect: (String?) -> Unit,
-    onManage: () -> Unit
+private fun HomeDrawer(
+    uiState: HomeUiState,
+    onSectionSelected: (NoteFilter) -> Unit,
+    onFolderSelected: (String) -> Unit,
+    onTagSelected: (String) -> Unit,
+    onManageOrganization: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    val isLibraryDestination = uiState.currentFilter != NoteFilter.ALL ||
+        uiState.selectedFolderId != null ||
+        uiState.selectedTagId != null
+
+    ModalDrawerSheet {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 16.dp)
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                onClick = onManage,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            Column(
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                Text(
+                    text = "Notey",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Local-first notes",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            DrawerSectionLabel(text = "Library")
+
+            DrawerDestination(
+                label = "All notes",
+                icon = Icons.AutoMirrored.Filled.Notes,
+                selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.ALL,
+                onClick = { onSectionSelected(NoteFilter.ALL) }
+            )
+            DrawerDestination(
+                label = "Favorites",
+                icon = Icons.Default.FavoriteBorder,
+                selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.FAVORITES,
+                onClick = { onSectionSelected(NoteFilter.FAVORITES) }
+            )
+            DrawerDestination(
+                label = "Archived",
+                icon = Icons.Default.Archive,
+                selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.ARCHIVED,
+                onClick = { onSectionSelected(NoteFilter.ARCHIVED) }
+            )
+            DrawerDestination(
+                label = "Trash",
+                icon = Icons.Default.Delete,
+                selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.TRASH,
+                onClick = { onSectionSelected(NoteFilter.TRASH) }
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            DrawerSectionLabel(
+                text = "Folders",
+                onAction = onManageOrganization
+            )
+            if (uiState.folders.isEmpty()) {
+                DrawerEmptyLabel("No folders yet")
+            } else {
+                uiState.folders.forEach { folder ->
+                    DrawerDestination(
+                        label = folder.name,
+                        icon = Icons.Default.Folder,
+                        selected = uiState.selectedFolderId == folder.id,
+                        onClick = { onFolderSelected(folder.id) }
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            DrawerSectionLabel(
+                text = "Tags",
+                onAction = onManageOrganization
+            )
+            if (uiState.tags.isEmpty()) {
+                DrawerEmptyLabel("No tags yet")
+            } else {
+                uiState.tags.forEach { tag ->
+                    DrawerDestination(
+                        label = tag.name,
+                        icon = Icons.AutoMirrored.Filled.Label,
+                        selected = uiState.selectedTagId == tag.id,
+                        onClick = { onTagSelected(tag.id) }
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            DrawerDestination(
+                label = "Manage folders & tags",
+                icon = Icons.Default.Settings,
+                selected = false,
+                onClick = onManageOrganization
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrawerSectionLabel(
+    text: String,
+    onAction: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 28.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (onAction != null) {
+            TextButton(onClick = onAction) {
                 Text("Manage")
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = selectedId == null,
-                onClick = { onSelect(null) },
-                label = { Text(allLabel) }
+    }
+}
+
+@Composable
+private fun DrawerDestination(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    NavigationDrawerItem(
+        label = {
+            Text(
+                text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            items.forEach { (id, name) ->
-                FilterChip(
-                    selected = selectedId == id,
-                    onClick = { onSelect(id) },
-                    label = {
-                        Text(
-                            text = name,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+        },
+        icon = {
+            Icon(imageVector = icon, contentDescription = null)
+        },
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    )
+}
+
+@Composable
+private fun DrawerEmptyLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun SortControl(
+    sortOrder: NoteSortOrder,
+    onSortSelected: (NoteSortOrder) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Sort,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(sortOrder.label())
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            NoteSortOrder.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label()) },
+                    onClick = {
+                        expanded = false
+                        onSortSelected(option)
+                    },
+                    leadingIcon = {
+                        if (option == sortOrder) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Selected"
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.size(24.dp))
+                        }
                     }
                 )
             }
         }
     }
+}
+
+private fun NoteSortOrder.label(): String = when (this) {
+    NoteSortOrder.RECENTLY_MODIFIED -> "Recently modified"
+    NoteSortOrder.RECENTLY_CREATED -> "Recently created"
+    NoteSortOrder.TITLE_ASCENDING -> "Title A–Z"
+    NoteSortOrder.TITLE_DESCENDING -> "Title Z–A"
 }
 
 @Composable
@@ -702,19 +918,28 @@ private fun ColumnScope.LoadingState() {
 private fun ColumnScope.EmptyState(
     filter: NoteFilter,
     isSearching: Boolean,
-    isOrganized: Boolean
+    destinationName: String?,
+    destinationKind: String?
 ) {
     val (icon, title, body) = when {
         isSearching -> Triple(
             Icons.Default.Search,
             "No matching notes",
-            "Try a different word or clear the search."
+            if (destinationName != null) {
+                "Nothing in $destinationName matches your search. Try another word or clear the search."
+            } else {
+                "Try a different word or clear the search."
+            }
         )
 
-        isOrganized -> Triple(
-            Icons.Default.Folder,
-            "No notes here",
-            "Create a note or assign an existing note to this folder or tag."
+        destinationName != null -> Triple(
+            if (destinationKind == "tag") {
+                Icons.AutoMirrored.Filled.Label
+            } else {
+                Icons.Default.Folder
+            },
+            "No notes in $destinationName",
+            "Assign notes to this ${destinationKind ?: "folder"} to see them here."
         )
 
         filter == NoteFilter.FAVORITES -> Triple(

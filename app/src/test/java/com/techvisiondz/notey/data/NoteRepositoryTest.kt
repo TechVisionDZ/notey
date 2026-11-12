@@ -3,10 +3,13 @@ package com.techvisiondz.notey.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.techvisiondz.notey.data.local.NoteTagCrossRef
 import com.techvisiondz.notey.data.local.NoteyDatabase
+import com.techvisiondz.notey.data.local.TagEntity
 import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.repository.NoteRepository
 import com.techvisiondz.notey.testing.testNote
 import kotlinx.coroutines.Dispatchers
@@ -214,5 +217,114 @@ class NoteRepositoryTest {
 
         val loaded = repository.getNoteById(note.id)
         assertEquals(note, loaded)
+    }
+
+    @Test
+    fun organizedNotesSupportEverySortOrder() = runBlocking {
+        repository.saveNote(
+            testNote(id = "beta", title = "Beta", createdAt = 2_000L, updatedAt = 1_000L)
+        )
+        repository.saveNote(
+            testNote(id = "alpha", title = "alpha", createdAt = 1_000L, updatedAt = 3_000L)
+        )
+        repository.saveNote(
+            testNote(id = "gamma", title = "Gamma", createdAt = 3_000L, updatedAt = 2_000L)
+        )
+
+        fun ids(order: NoteSortOrder): List<String> = runBlocking {
+            repository.observeNotes("", NoteFilter.ALL, null, null, order)
+                .first().map { it.id }
+        }
+
+        assertEquals(
+            listOf("alpha", "gamma", "beta"),
+            ids(NoteSortOrder.RECENTLY_MODIFIED)
+        )
+        assertEquals(
+            listOf("gamma", "beta", "alpha"),
+            ids(NoteSortOrder.RECENTLY_CREATED)
+        )
+        assertEquals(
+            listOf("alpha", "beta", "gamma"),
+            ids(NoteSortOrder.TITLE_ASCENDING)
+        )
+        assertEquals(
+            listOf("gamma", "beta", "alpha"),
+            ids(NoteSortOrder.TITLE_DESCENDING)
+        )
+    }
+
+    @Test
+    fun pinnedNotesStayFirstForTitleSortInAllAndFavorites() = runBlocking {
+        repository.saveNote(
+            testNote(id = "pinned", title = "Zulu", isPinned = true, isFavorite = true)
+        )
+        repository.saveNote(testNote(id = "plain", title = "Alpha", isFavorite = true))
+        repository.saveNote(
+            testNote(
+                id = "archived-pinned",
+                title = "Zulu",
+                isPinned = true,
+                isArchived = true
+            )
+        )
+        repository.saveNote(testNote(id = "archived", title = "Alpha", isArchived = true))
+
+        assertEquals(
+            listOf("pinned", "plain"),
+            repository.observeNotes(
+                "", NoteFilter.ALL, null, null, NoteSortOrder.TITLE_ASCENDING
+            ).first().map { it.id }
+        )
+        assertEquals(
+            listOf("pinned", "plain"),
+            repository.observeNotes(
+                "", NoteFilter.FAVORITES, null, null, NoteSortOrder.TITLE_ASCENDING
+            ).first().map { it.id }
+        )
+        assertEquals(
+            listOf("archived", "archived-pinned"),
+            repository.observeNotes(
+                "", NoteFilter.ARCHIVED, null, null, NoteSortOrder.TITLE_ASCENDING
+            ).first().map { it.id }
+        )
+    }
+
+    @Test
+    fun sortingWorksWithSearchFolderAndTagFilters() = runBlocking {
+        repository.saveNote(
+            testNote(id = "zebra", title = "Zebra note", folderId = "work")
+        )
+        repository.saveNote(
+            testNote(id = "apple", title = "Apple note", folderId = "work")
+        )
+        repository.saveNote(
+            testNote(id = "other", title = "Apple other", folderId = "work")
+        )
+        repository.saveNote(testNote(id = "unfiled", title = "Apple note"))
+
+        database.tagDao().insert(TagEntity(id = "urgent", name = "Urgent", createdAt = 1_000L))
+        database.tagDao().insertNoteTags(
+            listOf(NoteTagCrossRef(noteId = "apple", tagId = "urgent"))
+        )
+
+        assertEquals(
+            listOf("apple", "zebra"),
+            repository.observeNotes(
+                "note", NoteFilter.ALL, "work", null, NoteSortOrder.TITLE_ASCENDING
+            ).first().map { it.id }
+        )
+        assertEquals(
+            listOf("apple"),
+            repository.observeNotes(
+                "", NoteFilter.ALL, "work", "urgent", NoteSortOrder.TITLE_DESCENDING
+            ).first().map { it.id }
+        )
+        assertEquals(
+            listOf("zebra", "apple"),
+            repository.observeNotes(
+                "note", NoteFilter.ALL, "work", null, NoteSortOrder.TITLE_DESCENDING
+            ).first().map { it.id }
+        )
     }
 }

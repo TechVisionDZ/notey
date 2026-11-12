@@ -2,6 +2,7 @@ package com.techvisiondz.notey.domain.repository
 
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
+import com.techvisiondz.notey.domain.model.NoteSortOrder
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -33,7 +34,8 @@ interface NoteRepository {
         query: String,
         filter: NoteFilter,
         folderId: String?,
-        tagId: String?
+        tagId: String?,
+        sortOrder: NoteSortOrder = NoteSortOrder.RECENTLY_MODIFIED
     ): Flow<List<Note>>
 
     suspend fun getNoteById(id: String): Note?
