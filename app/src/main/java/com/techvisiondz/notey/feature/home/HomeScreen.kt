@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import com.techvisiondz.notey.domain.richtext.RichText
 import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Menu
@@ -1070,7 +1071,7 @@ private fun NoteCard(
 
             if (note.content.isNotBlank()) {
                 Text(
-                    text = note.content,
+                    text = RichText.toPlainText(note.content),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 4,

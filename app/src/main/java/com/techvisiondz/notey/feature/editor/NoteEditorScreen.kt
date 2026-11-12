@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -27,6 +29,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.techvisiondz.notey.domain.richtext.BlockType
+import com.techvisiondz.notey.domain.richtext.RichText
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -261,9 +274,57 @@ fun NoteEditorScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = viewModel::toggleBold, enabled = !uiState.isSaving) {
+                        Icon(Icons.Default.FormatBold, contentDescription = "Bold")
+                    }
+                    IconButton(onClick = viewModel::toggleItalic, enabled = !uiState.isSaving) {
+                        Icon(Icons.Default.FormatItalic, contentDescription = "Italic")
+                    }
+                    IconButton(onClick = viewModel::toggleUnderline, enabled = !uiState.isSaving) {
+                        Icon(Icons.Default.FormatUnderlined, contentDescription = "Underline")
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    IconButton(onClick = viewModel::toggleBulletList, enabled = !uiState.isSaving) {
+                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Bullet list")
+                    }
+                    IconButton(onClick = viewModel::toggleNumberedList, enabled = !uiState.isSaving) {
+                        Icon(Icons.Default.FormatListNumbered, contentDescription = "Numbered list")
+                    }
+                    IconButton(onClick = viewModel::toggleChecklist, enabled = !uiState.isSaving) {
+                        Icon(Icons.Default.TaskAlt, contentDescription = "Checklist")
+                    }
+                }
+
+                val textFieldValue = remember(uiState.content, uiState.contentSelection) {
+                    TextFieldValue(
+                        text = uiState.content,
+                        selection = TextRange(
+                            uiState.contentSelection.normalizedStart.coerceIn(0, uiState.content.length),
+                            uiState.contentSelection.normalizedEnd.coerceIn(0, uiState.content.length)
+                        )
+                    )
+                }
+
                 OutlinedTextField(
-                    value = uiState.content,
-                    onValueChange = viewModel::onContentChange,
+                    value = textFieldValue,
+                    onValueChange = { newValue ->
+                        viewModel.onContentChange(newValue.text)
+                        viewModel.onSelectionChange(newValue.selection.start, newValue.selection.end)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -272,6 +333,46 @@ fun NoteEditorScreen(
                     readOnly = uiState.isSaving,
                     shape = MaterialTheme.shapes.medium
                 )
+
+                val blocks = remember(uiState.content) { RichText.parseBlocks(uiState.content) }
+                if (blocks.any { it.type == BlockType.CHECKLIST }) {
+                    Text(
+                        text = "Checklists",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val lines = uiState.content.split('\n')
+                        lines.forEachIndexed { index, line ->
+                            if (RichText.isChecklistLine(uiState.content, index)) {
+                                val block = RichText.parseBlocks(line).firstOrNull()
+                                if (block != null && block.type == BlockType.CHECKLIST) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Checkbox(
+                                            checked = block.checked,
+                                            onCheckedChange = { viewModel.toggleChecklistItem(index) },
+                                            enabled = !uiState.isSaving
+                                        )
+                                        Text(
+                                            text = block.text,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

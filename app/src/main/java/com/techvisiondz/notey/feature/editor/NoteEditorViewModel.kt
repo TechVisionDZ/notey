@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.Tag
+import com.techvisiondz.notey.domain.richtext.InlineStyle
+import com.techvisiondz.notey.domain.richtext.RichText
+import com.techvisiondz.notey.domain.richtext.RichTextEdit
+import com.techvisiondz.notey.domain.richtext.RichTextSelection
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
 import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 import com.techvisiondz.notey.ui.toUserMessage
@@ -21,6 +25,7 @@ data class NoteEditorUiState(
     val noteId: String? = null,
     val title: String = "",
     val content: String = "",
+    val contentSelection: RichTextSelection = RichTextSelection.Zero,
     val folderId: String? = null,
     val folders: List<Folder> = emptyList(),
     val tags: List<Tag> = emptyList(),
@@ -117,6 +122,7 @@ class NoteEditorViewModel(
                             noteId = note.id,
                             title = note.title,
                             content = note.content,
+                            contentSelection = RichTextSelection.at(note.content.length),
                             folderId = note.folderId,
                             folders = latest.folders,
                             tags = latest.tags,
@@ -157,6 +163,71 @@ class NoteEditorViewModel(
                 hasChanges = hasChanges(
                     title = it.title,
                     content = content,
+                    folderId = it.folderId,
+                    tagIds = it.selectedTagIds
+                )
+            )
+        }
+    }
+
+    fun onSelectionChange(start: Int, end: Int) {
+        _uiState.update {
+            it.copy(contentSelection = RichTextSelection(start, end))
+        }
+    }
+
+    fun toggleBold() {
+        val state = _uiState.value
+        val edit = RichText.toggleInline(state.content, state.contentSelection, InlineStyle.BOLD)
+        updateContentAndSelection(edit.text, edit.selection)
+    }
+
+    fun toggleItalic() {
+        val state = _uiState.value
+        val edit = RichText.toggleInline(state.content, state.contentSelection, InlineStyle.ITALIC)
+        updateContentAndSelection(edit.text, edit.selection)
+    }
+
+    fun toggleUnderline() {
+        val state = _uiState.value
+        val edit = RichText.toggleInline(state.content, state.contentSelection, InlineStyle.UNDERLINE)
+        updateContentAndSelection(edit.text, edit.selection)
+    }
+
+    fun toggleBulletList() {
+        val state = _uiState.value
+        val edit = RichText.toggleBulletList(state.content, state.contentSelection)
+        updateContentAndSelection(edit.text, edit.selection)
+    }
+
+    fun toggleNumberedList() {
+        val state = _uiState.value
+        val edit = RichText.toggleNumberedList(state.content, state.contentSelection)
+        updateContentAndSelection(edit.text, edit.selection)
+    }
+
+    fun toggleChecklist() {
+        val state = _uiState.value
+        val edit = RichText.toggleChecklist(state.content, state.contentSelection)
+        updateContentAndSelection(edit.text, edit.selection)
+    }
+
+    fun toggleChecklistItem(lineIndex: Int) {
+        val state = _uiState.value
+        val newContent = RichText.toggleChecklistItem(state.content, lineIndex)
+        if (newContent != state.content) {
+            onContentChange(newContent)
+        }
+    }
+
+    private fun updateContentAndSelection(text: String, selection: RichTextSelection) {
+        _uiState.update {
+            it.copy(
+                content = text,
+                contentSelection = selection,
+                hasChanges = hasChanges(
+                    title = it.title,
+                    content = text,
                     folderId = it.folderId,
                     tagIds = it.selectedTagIds
                 )

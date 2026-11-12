@@ -308,4 +308,37 @@ class NoteEditorViewModelTest {
         assertTrue(organization.observeTagsForNote("1").first().isEmpty())
         assertTrue(viewModel.uiState.value.isSaved)
     }
+
+    @Test
+    fun `formatting actions update content and mark changes`() {
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        viewModel.start(null)
+
+        viewModel.onContentChange("Hello")
+        viewModel.onSelectionChange(0, 5)
+        viewModel.toggleBold()
+
+        assertEquals("**Hello**", viewModel.uiState.value.content)
+        assertTrue(viewModel.uiState.value.hasChanges)
+
+        viewModel.toggleBulletList()
+        assertEquals("- **Hello**", viewModel.uiState.value.content)
+    }
+
+    @Test
+    fun `toggleChecklistItem flips checkbox in state`() {
+        val viewModel = NoteEditorViewModel(
+            NoteUseCases(FakeNoteRepository()),
+            OrganizationUseCases(FakeOrganizationRepository())
+        )
+        viewModel.start(null)
+
+        viewModel.onContentChange("- [ ] Buy milk")
+        viewModel.toggleChecklistItem(0)
+
+        assertEquals("- [x] Buy milk", viewModel.uiState.value.content)
+    }
 }
