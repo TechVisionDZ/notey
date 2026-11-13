@@ -1,7 +1,57 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+/*
+ * Release signing.
+ *
+ * Locally, credentials live in an ignored `keystore.properties` at the repo
+ * root. CI supplies the same values through NOTEY_* environment variables and
+ * points NOTEY_STORE_FILE at the decoded temporary keystore, so no secret is
+ * ever written into the repository or printed in logs.
+ *
+ * Note: use forward slashes for `storeFile` (keystore/notey-release.jks).
+ * Java properties treat backslashes as escape characters.
+ */
+val keystoreProperties = Properties().apply {
+    val propertiesFile = rootProject.file("keystore.properties")
+    if (propertiesFile.isFile) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingValue(environmentName: String, propertyName: String): String? =
+    providers.environmentVariable(environmentName).orNull?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("NOTEY_STORE_FILE", "storeFile")
+val releaseStorePassword = signingValue("NOTEY_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("NOTEY_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("NOTEY_KEY_PASSWORD", "keyPassword")
+
+val missingSigningValues = buildList {
+    if (releaseStoreFile == null) add("storeFile")
+    if (releaseStorePassword == null) add("storePassword")
+    if (releaseKeyAlias == null) add("keyAlias")
+    if (releaseKeyPassword == null) add("keyPassword")
+}
+
+val releaseSigningConfigured = missingSigningValues.isEmpty()
+val releaseStoreFileResolved = releaseStoreFile?.let { rootProject.file(it) }
+val releaseSigningError = buildString {
+    append("Release signing is not configured. ")
+    if (missingSigningValues.isNotEmpty()) {
+        append("Missing ${missingSigningValues.joinToString(", ")} in keystore.properties ")
+        append("(or the matching NOTEY_* environment variables). ")
+    }
+    if (releaseStoreFileResolved != null && !releaseStoreFileResolved.isFile) {
+        append("The keystore file does not exist at ${releaseStoreFileResolved.absolutePath}. ")
+    }
+    append("Create keystore.properties from your local keystore before building a release.")
 }
 
 android {
@@ -20,8 +70,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = releaseStoreFileResolved
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -42,6 +105,28 @@ android {
     }
     lint {
         abortOnError = true
+    }
+}
+
+/*
+ * Release artifacts must never be produced unsigned. Fail before compilation
+ * when signing credentials are absent or the keystore cannot be found, and
+ * keep debug builds completely independent of release signing.
+ */
+val releaseSigningBlocker: String? =
+    if (releaseSigningConfigured && releaseStoreFileResolved?.isFile == true) {
+        null
+    } else {
+        releaseSigningError
+    }
+
+tasks.matching {
+    it.name == "preReleaseBuild" ||
+        it.name == "packageRelease" ||
+        it.name == "bundleRelease"
+}.configureEach {
+    releaseSigningBlocker?.let { message ->
+        doFirst { throw GradleException(message) }
     }
 }
 
