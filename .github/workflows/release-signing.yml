@@ -13,9 +13,6 @@ jobs:
     permissions:
       contents: read
 
-    env:
-      KEYSTORE_PATH: ${{ runner.temp }}/notey-release.jks
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -50,20 +47,27 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.NOTEY_KEYSTORE_BASE64 }}
         run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/notey-release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
 
       - name: Build signed release APK
         env:
-          NOTEY_STORE_FILE: ${{ env.KEYSTORE_PATH }}
           NOTEY_STORE_PASSWORD: ${{ secrets.NOTEY_STORE_PASSWORD }}
           NOTEY_KEY_ALIAS: ${{ secrets.NOTEY_KEY_ALIAS }}
           NOTEY_KEY_PASSWORD: ${{ secrets.NOTEY_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          export NOTEY_STORE_FILE="$RUNNER_TEMP/notey-release.jks"
+          ./gradlew assembleRelease --no-daemon
 
       - name: Verify APK signature
         run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/notey-release.jks"
+          if [ ! -f "$KEYSTORE_PATH" ]; then
+            echo "::error::Temporary keystore is missing at $KEYSTORE_PATH; the signing path was not applied."
+            exit 1
+          fi
           APK="app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$APK" ]; then
             echo "::error::Signed APK was not produced (unsigned output is not acceptable)."
@@ -85,4 +89,4 @@ jobs:
 
       - name: Remove temporary keystore
         if: always()
-        run: rm -f "$KEYSTORE_PATH"
+        run: rm -f "$RUNNER_TEMP/notey-release.jks"
