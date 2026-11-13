@@ -24,7 +24,7 @@ import com.techvisiondz.notey.feature.home.HomeViewModel
  * giving the editor proper system-back handling and ViewModel-scoped state.
  */
 @Composable
-fun NoteyApp(container: AppContainer) {
+fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
     val homeFactory = remember(container) {
         HomeViewModel.factory(container.noteUseCases, container.organizationUseCases)
     }
@@ -42,14 +42,18 @@ fun NoteyApp(container: AppContainer) {
     val editorViewModel: NoteEditorViewModel = viewModel(factory = editorFactory)
     val backupViewModel: BackupViewModel = viewModel(factory = backupFactory)
 
-    var isEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var isEditorOpen by rememberSaveable { mutableStateOf(initialNoteId != null) }
     var isBackupOpen by rememberSaveable { mutableStateOf(false) }
-    var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingNoteId by rememberSaveable { mutableStateOf<String?>(initialNoteId) }
 
     // Rehydrate the editor after process recreation without clobbering an
     // existing editor ViewModel during a configuration change.
-    LaunchedEffect(Unit) {
-        if (isEditorOpen && editorViewModel.uiState.value.noteId != editingNoteId) {
+    LaunchedEffect(initialNoteId) {
+        if (initialNoteId != null) {
+            editingNoteId = initialNoteId
+            editorViewModel.start(initialNoteId)
+            isEditorOpen = true
+        } else if (isEditorOpen && editorViewModel.uiState.value.noteId != editingNoteId) {
             editorViewModel.start(editingNoteId)
         }
     }

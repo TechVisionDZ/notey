@@ -6,6 +6,7 @@ import java.io.File
 import com.techvisiondz.notey.data.local.NoteEntity
 import com.techvisiondz.notey.data.local.toDomain
 import com.techvisiondz.notey.data.local.toEntity
+import com.techvisiondz.notey.data.reminder.ReminderScheduler
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withContext
 class NoteRepositoryImpl(
     private val noteDao: NoteDao,
     private val attachmentDao: AttachmentDao? = null,
+    private val reminderScheduler: ReminderScheduler? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis
 ) : NoteRepository {
@@ -70,21 +72,29 @@ class NoteRepositoryImpl(
 
     override suspend fun saveNote(note: Note) = withContext(ioDispatcher) {
         noteDao.insertNote(note.toEntity())
+        syncReminder(note)
     }
 
     override suspend fun updateNote(note: Note) = withContext(ioDispatcher) {
-        noteDao.updateNote(note.copy(updatedAt = now()).toEntity())
+        val updated = note.copy(updatedAt = now())
+        noteDao.updateNote(updated.toEntity())
+        syncReminder(updated)
     }
 
     override suspend fun moveToTrash(id: String) = withContext(ioDispatcher) {
         noteDao.setDeleted(id = id, isDeleted = true, updatedAt = now())
+        reminderScheduler?.cancelReminder(id)
+        Unit
     }
 
     override suspend fun restoreFromTrash(id: String) = withContext(ioDispatcher) {
         noteDao.setDeleted(id = id, isDeleted = false, updatedAt = now())
+        noteDao.getNoteById(id)?.toDomain()?.let { syncReminder(it) }
+        Unit
     }
 
     override suspend fun permanentlyDelete(id: String) = withContext(ioDispatcher) {
+        reminderScheduler?.cancelReminder(id)
         attachmentDao?.let { dao ->
             val attachments = dao.getAttachmentsForNote(id)
             attachments.forEach { entity ->
@@ -111,6 +121,7 @@ class NoteRepositoryImpl(
         attachmentDao?.let { dao ->
             val trashedNotes = noteDao.getTrashNotesList()
             trashedNotes.forEach { note ->
+                reminderScheduler?.cancelReminder(note.id)
                 val attachments = dao.getAttachmentsForNote(note.id)
                 attachments.forEach { entity ->
                     runCatching { File(entity.uri).delete() }
@@ -118,6 +129,14 @@ class NoteRepositoryImpl(
             }
         }
         noteDao.clearTrash()
+    }
+
+    private fun syncReminder(note: Note) {
+        if (note.reminderTimestamp != null && note.reminderTimestamp > now() && !note.isDeleted && !note.isArchived) {
+            reminderScheduler?.scheduleReminder(note.id, note.title, note.content, note.reminderTimestamp)
+        } else {
+            reminderScheduler?.cancelReminder(note.id)
+        }
     }
 
     private fun Flow<List<NoteEntity>>.mapToDomain(): Flow<List<Note>> =

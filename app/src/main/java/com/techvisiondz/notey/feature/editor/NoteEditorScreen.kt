@@ -1,8 +1,19 @@
 package com.techvisiondz.notey.feature.editor
 
+import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import java.util.Calendar
+import java.time.format.DateTimeFormatter
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -129,6 +141,20 @@ fun NoteEditorScreen(
         uri?.let { viewModel.addAttachment(it, AttachmentType.PDF) }
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            showDateTimePicker(context, uiState.reminderTimestamp) { timestamp ->
+                viewModel.setReminder(timestamp)
+            }
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar("Notification permission denied. Reminders will still be saved.")
+            }
+        }
+    }
+
     val requestClose = {
         if (uiState.hasChanges) {
             showDiscardDialog = true
@@ -206,6 +232,35 @@ fun NoteEditorScreen(
                             contentDescription = "Attach PDF"
                         )
                     }
+                    IconButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                when {
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED -> {
+                                        showDateTimePicker(context, uiState.reminderTimestamp) { timestamp ->
+                                            viewModel.setReminder(timestamp)
+                                        }
+                                    }
+                                    else -> {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
+                            } else {
+                                showDateTimePicker(context, uiState.reminderTimestamp) { timestamp ->
+                                    viewModel.setReminder(timestamp)
+                                }
+                            }
+                        },
+                        enabled = !uiState.isSaving
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Alarm,
+                            contentDescription = "Set reminder"
+                        )
+                    }
 
                     if (uiState.isSaving) {
                         CircularProgressIndicator(
@@ -258,6 +313,12 @@ fun NoteEditorScreen(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (uiState.reminderTimestamp != null) {
+                    ReminderBanner(
+                        timestamp = uiState.reminderTimestamp!!,
+                        onClear = { viewModel.setReminder(null) }
+                    )
+                }
                 OutlinedTextField(
                     value = uiState.title,
                     onValueChange = viewModel::onTitleChange,
@@ -983,4 +1044,96 @@ private fun formatFileSize(sizeBytes: Long): String {
     val digitGroups = (Math.log10(sizeBytes.toDouble()) / Math.log10(1024.0)).toInt().coerceIn(0, units.lastIndex)
     val value = sizeBytes / Math.pow(1024.0, digitGroups.toDouble())
     return if (digitGroups == 0) "$sizeBytes B" else String.format(Locale.US, "%.1f %s", value, units[digitGroups])
+}
+
+private fun showDateTimePicker(
+    context: android.content.Context,
+    initialTimestamp: Long?,
+    onSelected: (Long) -> Unit
+) {
+    val calendar = Calendar.getInstance()
+    initialTimestamp?.let { calendar.timeInMillis = it }
+
+    DatePickerDialog(
+        context,
+        { _, year, month, dayOfMonth ->
+            TimePickerDialog(
+                context,
+                { _, hourOfDay, minute ->
+                    val selectedCalendar = Calendar.getInstance().apply {
+                        set(year, month, dayOfMonth, hourOfDay, minute, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    val triggerAt = selectedCalendar.timeInMillis
+                    if (triggerAt <= System.currentTimeMillis()) {
+                        Toast.makeText(context, "Cannot schedule reminder in the past", Toast.LENGTH_SHORT).show()
+                    } else {
+                        onSelected(triggerAt)
+                    }
+                },
+                calendar.get(Calendar.HOUR_OF_DAY),
+                calendar.get(Calendar.MINUTE),
+                false
+            ).show()
+        },
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH),
+        calendar.get(Calendar.DAY_OF_MONTH)
+    ).show()
+}
+
+@Composable
+private fun ReminderBanner(
+    timestamp: Long,
+    onClear: () -> Unit
+) {
+    val formatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a", Locale.getDefault()) }
+    val timeText = remember(timestamp) {
+        Instant.ofEpochMilli(timestamp)
+            .atZone(ZoneId.systemDefault())
+            .format(formatter)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Alarm,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                Text(
+                    text = "Reminder: $timeText",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+            IconButton(
+                onClick = onClear,
+                modifier = Modifier.size(24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Remove reminder",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+        }
+    }
 }

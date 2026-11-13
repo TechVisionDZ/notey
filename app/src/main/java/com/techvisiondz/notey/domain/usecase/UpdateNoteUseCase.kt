@@ -1,5 +1,6 @@
 package com.techvisiondz.notey.domain.usecase
 
+import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.repository.NoteRepository
 
 /**
@@ -21,6 +22,13 @@ class UpdateNoteUseCase(
                 content = content
             )
         )
+        return true
+    }
+
+    suspend operator fun invoke(note: Note): Boolean {
+        if (note.title.isBlank() && note.content.isBlank()) return false
+        if (repository.getNoteById(note.id) == null) return false
+        repository.updateNote(note)
         return true
     }
 }

@@ -32,6 +32,7 @@ data class NoteEditorUiState(
     val content: String = "",
     val contentSelection: RichTextSelection = RichTextSelection.Zero,
     val folderId: String? = null,
+    val reminderTimestamp: Long? = null,
     val folders: List<Folder> = emptyList(),
     val tags: List<Tag> = emptyList(),
     val selectedTagIds: Set<String> = emptySet(),
@@ -134,6 +135,7 @@ class NoteEditorViewModel(
                             content = note.content,
                             contentSelection = RichTextSelection.at(note.content.length),
                             folderId = note.folderId,
+                            reminderTimestamp = note.reminderTimestamp,
                             folders = latest.folders,
                             tags = latest.tags,
                             isLoading = false
@@ -150,6 +152,21 @@ class NoteEditorViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun setReminder(timestamp: Long?) {
+        _uiState.update {
+            it.copy(
+                reminderTimestamp = timestamp,
+                hasChanges = hasChanges(
+                    title = it.title,
+                    content = it.content,
+                    folderId = it.folderId,
+                    tagIds = it.selectedTagIds,
+                    reminderTimestamp = timestamp
+                )
+            )
         }
     }
 
@@ -178,7 +195,8 @@ class NoteEditorViewModel(
                             id = currentNoteId,
                             title = state.title,
                             content = state.content,
-                            folderId = state.folderId
+                            folderId = state.folderId,
+                            reminderTimestamp = state.reminderTimestamp
                         )
                     )
                 }
@@ -372,33 +390,33 @@ class NoteEditorViewModel(
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
 
             val result = runCatching {
-                if (state.noteId == null) {
-                    val created = useCases.createNote(state.title, state.content)
-                        ?: return@runCatching false
-                    organizationUseCases.assignNoteFolder(created.id, state.folderId)
-                    organizationUseCases.setNoteTags(created.id, state.selectedTagIds)
-                    true
+                val note = if (state.noteId == null) {
+                    Note(
+                        title = state.title.trim(),
+                        content = state.content,
+                        folderId = state.folderId,
+                        reminderTimestamp = state.reminderTimestamp
+                    )
                 } else {
-                    if (originalNote == null) {
-                        if (!useCases.updateNote(state.noteId, state.title, state.content)) {
-                            useCases.saveNote(
-                                Note(
-                                    id = state.noteId,
-                                    title = state.title,
-                                    content = state.content,
-                                    folderId = state.folderId
-                                )
-                            )
-                        }
-                    } else {
-                        if (!useCases.updateNote(state.noteId, state.title, state.content)) {
-                            return@runCatching false
-                        }
-                    }
+                    val orig = originalNote ?: useCases.getNote(state.noteId) ?: Note(id = state.noteId)
+                    orig.copy(
+                        title = state.title.trim(),
+                        content = state.content,
+                        folderId = state.folderId,
+                        reminderTimestamp = state.reminderTimestamp
+                    )
+                }
+
+                if (state.noteId == null) {
+                    useCases.saveNote(note)
+                    organizationUseCases.assignNoteFolder(note.id, state.folderId)
+                    organizationUseCases.setNoteTags(note.id, state.selectedTagIds)
+                } else {
+                    useCases.updateNote(note)
                     organizationUseCases.assignNoteFolder(state.noteId, state.folderId)
                     organizationUseCases.setNoteTags(state.noteId, state.selectedTagIds)
-                    true
                 }
+                true
             }
 
             result.onSuccess { saved ->
@@ -462,7 +480,8 @@ class NoteEditorViewModel(
         title: String,
         content: String,
         folderId: String?,
-        tagIds: Set<String>
+        tagIds: Set<String>,
+        reminderTimestamp: Long? = _uiState.value.reminderTimestamp
     ): Boolean {
         val original = originalNote
         return if (original == null) {
@@ -470,11 +489,13 @@ class NoteEditorViewModel(
                 content.isNotBlank() ||
                 folderId != null ||
                 tagIds.isNotEmpty() ||
+                reminderTimestamp != null ||
                 _uiState.value.attachments.isNotEmpty()
         } else {
             title != original.title ||
                 content != original.content ||
                 folderId != originalFolderId ||
+                reminderTimestamp != original.reminderTimestamp ||
                 (originalTagIds != null && tagIds != originalTagIds)
         }
     }

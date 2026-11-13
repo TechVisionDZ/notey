@@ -2,6 +2,7 @@ package com.techvisiondz.notey.di
 
 import android.content.Context
 import com.techvisiondz.notey.data.local.NoteyDatabase
+import com.techvisiondz.notey.data.reminder.ReminderScheduler
 import com.techvisiondz.notey.data.repository.AttachmentRepositoryImpl
 import com.techvisiondz.notey.data.repository.BackupRepositoryImpl
 import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
@@ -28,8 +29,12 @@ class AppContainer(context: Context) {
         NoteyDatabase.getInstance(applicationContext)
     }
 
+    private val reminderScheduler: ReminderScheduler by lazy {
+        ReminderScheduler(applicationContext)
+    }
+
     private val noteRepository: NoteRepository by lazy {
-        NoteRepositoryImpl(database.noteDao(), database.attachmentDao())
+        NoteRepositoryImpl(database.noteDao(), database.attachmentDao(), reminderScheduler)
     }
 
     private val organizationRepository: OrganizationRepository by lazy {

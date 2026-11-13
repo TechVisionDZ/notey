@@ -8,6 +8,7 @@ import com.techvisiondz.notey.data.local.AttachmentEntity
 import com.techvisiondz.notey.data.local.FolderEntity
 import com.techvisiondz.notey.data.local.NoteEntity
 import com.techvisiondz.notey.data.local.TagEntity
+import com.techvisiondz.notey.data.reminder.ReminderScheduler
 import com.techvisiondz.notey.domain.model.BackupManifest
 import com.techvisiondz.notey.domain.model.RestoreStrategy
 import com.techvisiondz.notey.domain.repository.BackupRepository
@@ -34,6 +35,7 @@ class BackupRepositoryImpl(
     private val folderDao = database.folderDao()
     private val tagDao = database.tagDao()
     private val attachmentDao = database.attachmentDao()
+    private val reminderScheduler = ReminderScheduler(context)
 
     override suspend fun exportBackup(outputStream: OutputStream): Result<BackupManifest> =
         withContext(ioDispatcher) {
@@ -45,7 +47,7 @@ class BackupRepositoryImpl(
                 val attachments = attachmentDao.getAllAttachments()
 
                 val manifest = BackupManifest(
-                    version = 1,
+                    version = 2,
                     appVersion = "1.0",
                     createdAt = System.currentTimeMillis(),
                     noteCount = notes.size,
@@ -85,6 +87,7 @@ class BackupRepositoryImpl(
                                     put("isFavorite", note.isFavorite)
                                     put("isDeleted", note.isDeleted)
                                     put("folderId", note.folderId ?: JSONObject.NULL)
+                                    put("reminderTimestamp", note.reminderTimestamp ?: JSONObject.NULL)
                                 })
                             }
                         })
@@ -168,7 +171,7 @@ class BackupRepositoryImpl(
                             val content = zipIn.bufferedReader(Charsets.UTF_8).readText()
                             val json = JSONObject(content)
                             val version = json.optInt("version", 1)
-                            if (version > 1) {
+                            if (version > 2) {
                                 throw IllegalArgumentException("Unsupported backup version: $version")
                             }
                             manifest = BackupManifest(
@@ -223,7 +226,7 @@ class BackupRepositoryImpl(
                             val content = zipIn.bufferedReader(Charsets.UTF_8).readText()
                             val json = JSONObject(content)
                             val version = json.optInt("version", 1)
-                            if (version > 1) {
+                            if (version > 2) {
                                 throw IllegalArgumentException("Unsupported backup version: $version")
                             }
                             manifest = BackupManifest(
@@ -242,6 +245,11 @@ class BackupRepositoryImpl(
                             val notesArray = json.optJSONArray("notes") ?: JSONArray()
                             for (i in 0 until notesArray.length()) {
                                 val obj = notesArray.getJSONObject(i)
+                                val reminderTimestamp = if (obj.has("reminderTimestamp") && !obj.isNull("reminderTimestamp")) {
+                                    obj.getLong("reminderTimestamp")
+                                } else {
+                                    null
+                                }
                                 notes.add(
                                     NoteEntity(
                                         id = obj.getString("id"),
@@ -253,7 +261,8 @@ class BackupRepositoryImpl(
                                         isArchived = obj.getBoolean("isArchived"),
                                         isFavorite = obj.getBoolean("isFavorite"),
                                         isDeleted = obj.getBoolean("isDeleted"),
-                                        folderId = if (obj.isNull("folderId")) null else obj.getString("folderId")
+                                        folderId = if (obj.isNull("folderId")) null else obj.getString("folderId"),
+                                        reminderTimestamp = reminderTimestamp
                                     )
                                 )
                             }
@@ -330,6 +339,9 @@ class BackupRepositoryImpl(
 
                 database.withTransaction {
                     if (strategy == RestoreStrategy.REPLACE) {
+                        noteDao.getAllNotes().forEach { note ->
+                            reminderScheduler.cancelReminder(note.id)
+                        }
                         attachmentDao.getAllAttachments().forEach { att ->
                             runCatching { File(att.uri).delete() }
                         }
@@ -359,6 +371,13 @@ class BackupRepositoryImpl(
 
                         val resolvedEntity = att.copy(uri = finalFile.absolutePath)
                         attachmentDao.insertAttachment(resolvedEntity)
+                    }
+                }
+
+                val now = System.currentTimeMillis()
+                notes.forEach { note ->
+                    if (note.reminderTimestamp != null && note.reminderTimestamp > now && !note.isDeleted && !note.isArchived) {
+                        reminderScheduler.scheduleReminder(note.id, note.title, note.content, note.reminderTimestamp)
                     }
                 }
 

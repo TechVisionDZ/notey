@@ -134,11 +134,11 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun `restore rejects unsupported backup version`() = runBlocking {
+    fun `restore rejects unsupported backup version greater than 2`() = runBlocking {
         val outputStream = ByteArrayOutputStream()
         java.util.zip.ZipOutputStream(outputStream).use { zip ->
             zip.putNextEntry(java.util.zip.ZipEntry("manifest.json"))
-            zip.write("""{"version":2,"appVersion":"2.0","createdAt":100}""".toByteArray())
+            zip.write("""{"version":3,"appVersion":"3.0","createdAt":100}""".toByteArray())
             zip.closeEntry()
             zip.putNextEntry(java.util.zip.ZipEntry("data.json"))
             zip.write("""{"notes":[],"folders":[],"tags":[],"noteTags":[],"attachments":[]}""".toByteArray())
@@ -175,5 +175,36 @@ class BackupRepositoryTest {
         val result = backupRepository.restoreBackup(inputStream, RestoreStrategy.REPLACE)
         assertTrue(result.isSuccess)
         assertTrue(database.noteDao().getAllNotes().isEmpty())
+    }
+
+    @Test
+    fun `backup and restore preserves reminderTimestamp`() = runBlocking {
+        val futureTime = System.currentTimeMillis() + 3600_000L
+        val note = NoteEntity(
+            id = "reminder-note",
+            title = "Meeting",
+            content = "Prepare slides",
+            createdAt = 100L,
+            updatedAt = 200L,
+            isPinned = false,
+            isArchived = false,
+            isFavorite = false,
+            isDeleted = false,
+            reminderTimestamp = futureTime
+        )
+        database.noteDao().insertNote(note)
+
+        val outputStream = ByteArrayOutputStream()
+        backupRepository.exportBackup(outputStream)
+
+        database.noteDao().deleteAllNotes()
+
+        val inputStream = ByteArrayInputStream(outputStream.toByteArray())
+        val result = backupRepository.restoreBackup(inputStream, RestoreStrategy.MERGE)
+        assertTrue(result.isSuccess)
+
+        val restored = database.noteDao().getNoteById("reminder-note")
+        assertNotNull(restored)
+        assertEquals(futureTime, restored?.reminderTimestamp)
     }
 }

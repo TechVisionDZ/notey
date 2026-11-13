@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NoteTagCrossRef::class,
         AttachmentEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class NoteyDatabase : RoomDatabase() {
@@ -110,6 +110,15 @@ abstract class NoteyDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `reminderTimestamp` INTEGER")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notes_reminderTimestamp` ON `notes` (`reminderTimestamp`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): NoteyDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -117,7 +126,7 @@ abstract class NoteyDatabase : RoomDatabase() {
                     NoteyDatabase::class.java,
                     "notey_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

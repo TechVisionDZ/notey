@@ -20,5 +20,6 @@ data class Note(
     val isFavorite: Boolean = false,
     val isDeleted: Boolean = false,
     /** The containing folder, or null when the note is unfiled. */
-    val folderId: String? = null
+    val folderId: String? = null,
+    val reminderTimestamp: Long? = null
 )
