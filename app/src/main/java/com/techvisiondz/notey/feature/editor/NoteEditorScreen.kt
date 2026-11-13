@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -37,10 +38,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BrokenImage
@@ -50,7 +54,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
-import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Image
@@ -62,12 +65,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -75,6 +79,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -96,11 +102,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -110,6 +117,9 @@ import com.techvisiondz.notey.domain.model.Attachment
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.richtext.BlockType
 import com.techvisiondz.notey.domain.richtext.RichText
+import com.techvisiondz.notey.ui.components.NoteyEmptyState
+import com.techvisiondz.notey.ui.components.SectionLabel
+import com.techvisiondz.notey.ui.components.TonalIcon
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -220,7 +230,8 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Image,
-                            contentDescription = "Attach image"
+                            contentDescription = "Attach image",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(
@@ -229,7 +240,8 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PictureAsPdf,
-                            contentDescription = "Attach PDF"
+                            contentDescription = "Attach PDF",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(
@@ -258,7 +270,8 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Alarm,
-                            contentDescription = "Set reminder"
+                            contentDescription = "Set reminder",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -270,9 +283,16 @@ fun NoteEditorScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        IconButton(
+                        FilledIconButton(
                             onClick = viewModel::save,
-                            enabled = uiState.canSave
+                            enabled = uiState.canSave,
+                            modifier = Modifier.padding(start = 4.dp, end = 12.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            )
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
@@ -282,7 +302,7 @@ fun NoteEditorScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -309,9 +329,9 @@ fun NoteEditorScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 20.dp)
                     .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (uiState.reminderTimestamp != null) {
                     ReminderBanner(
@@ -319,106 +339,133 @@ fun NoteEditorScreen(
                         onClear = { viewModel.setReminder(null) }
                     )
                 }
-                OutlinedTextField(
+                TextField(
                     value = uiState.title,
                     onValueChange = viewModel::onTitleChange,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Title") },
-                    textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.SemiBold
+                    placeholder = {
+                        Text(
+                            text = "Title",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold
                     ),
                     singleLine = true,
                     readOnly = uiState.isSaving,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    shape = MaterialTheme.shapes.medium
+                    shape = MaterialTheme.shapes.medium,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    )
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Row(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Folder",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                    Box {
-                        TextButton(
-                            onClick = { folderMenuExpanded = true },
-                            enabled = !uiState.isSaving
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(uiState.folderName ?: "No folder")
-                        }
-                        DropdownMenu(
-                            expanded = folderMenuExpanded,
-                            onDismissRequest = { folderMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("No folder") },
-                                onClick = {
-                                    folderMenuExpanded = false
-                                    viewModel.onFolderSelected(null)
-                                }
+                            TonalIcon(
+                                icon = Icons.Default.Folder,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                size = 30.dp,
+                                iconSize = 16.dp
                             )
-                            uiState.folders.forEach { folder ->
-                                DropdownMenuItem(
-                                    text = { Text(folder.name) },
-                                    onClick = {
-                                        folderMenuExpanded = false
-                                        viewModel.onFolderSelected(folder.id)
+                            Text(
+                                text = "Folder",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box {
+                                TextButton(
+                                    onClick = { folderMenuExpanded = true },
+                                    enabled = !uiState.isSaving,
+                                    shape = CircleShape
+                                ) {
+                                    Text(
+                                        text = uiState.folderName ?: "No folder",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = folderMenuExpanded,
+                                    onDismissRequest = { folderMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("No folder") },
+                                        onClick = {
+                                            folderMenuExpanded = false
+                                            viewModel.onFolderSelected(null)
+                                        }
+                                    )
+                                    uiState.folders.forEach { folder ->
+                                        DropdownMenuItem(
+                                            text = { Text(folder.name) },
+                                            onClick = {
+                                                folderMenuExpanded = false
+                                                viewModel.onFolderSelected(folder.id)
+                                            }
+                                        )
                                     }
-                                )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+
+                        SectionLabel(text = "TAGS")
+                        if (uiState.tags.isEmpty()) {
+                            Text(
+                                text = "Create tags from the home screen to organize notes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                uiState.tags.forEach { tag ->
+                                    FilterChip(
+                                        selected = tag.id in uiState.selectedTagIds,
+                                        onClick = { viewModel.toggleTag(tag.id) },
+                                        label = {
+                                            Text(
+                                                text = tag.name,
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        },
+                                        enabled = !uiState.isSaving,
+                                        shape = CircleShape
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                Text(
-                    text = "Tags",
-                    style = MaterialTheme.typography.labelLarge
-                )
-                if (uiState.tags.isEmpty()) {
-                    Text(
-                        text = "Create tags from the home screen to organize notes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        uiState.tags.forEach { tag ->
-                            FilterChip(
-                                selected = tag.id in uiState.selectedTagIds,
-                                onClick = { viewModel.toggleTag(tag.id) },
-                                label = { Text(tag.name) },
-                                enabled = !uiState.isSaving
-                            )
-                        }
-                    }
-                }
-
                 if (uiState.attachments.isNotEmpty()) {
-                    Text(
-                        text = "Attachments (${uiState.attachments.size})",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    SectionLabel(text = "ATTACHMENTS (${uiState.attachments.size})")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -469,45 +516,66 @@ fun NoteEditorScreen(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    tonalElevation = 1.dp
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = viewModel::toggleBold, enabled = !uiState.isSaving) {
-                            Icon(Icons.Default.FormatBold, contentDescription = "Bold")
+                            Icon(
+                                Icons.Default.FormatBold,
+                                contentDescription = "Bold",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         IconButton(onClick = viewModel::toggleItalic, enabled = !uiState.isSaving) {
-                            Icon(Icons.Default.FormatItalic, contentDescription = "Italic")
+                            Icon(
+                                Icons.Default.FormatItalic,
+                                contentDescription = "Italic",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         IconButton(onClick = viewModel::toggleUnderline, enabled = !uiState.isSaving) {
-                            Icon(Icons.Default.FormatUnderlined, contentDescription = "Underline")
+                            Icon(
+                                Icons.Default.FormatUnderlined,
+                                contentDescription = "Underline",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         HorizontalDivider(
                             modifier = Modifier
-                                .height(24.dp)
+                                .height(22.dp)
                                 .width(1.dp),
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
                         IconButton(onClick = viewModel::toggleBulletList, enabled = !uiState.isSaving) {
-                            Icon(Icons.Default.FormatListBulleted, contentDescription = "Bullet list")
+                            Icon(
+                                Icons.AutoMirrored.Filled.FormatListBulleted,
+                                contentDescription = "Bullet list",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         IconButton(onClick = viewModel::toggleNumberedList, enabled = !uiState.isSaving) {
-                            Icon(Icons.Default.FormatListNumbered, contentDescription = "Numbered list")
+                            Icon(
+                                Icons.Default.FormatListNumbered,
+                                contentDescription = "Numbered list",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         IconButton(onClick = viewModel::toggleChecklist, enabled = !uiState.isSaving) {
-                            Icon(Icons.Default.TaskAlt, contentDescription = "Checklist")
+                            Icon(
+                                Icons.Default.TaskAlt,
+                                contentDescription = "Checklist",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -522,7 +590,7 @@ fun NoteEditorScreen(
                     )
                 }
 
-                OutlinedTextField(
+                TextField(
                     value = textFieldValue,
                     onValueChange = { newValue ->
                         viewModel.onContentChange(newValue.text, newValue.selection.end)
@@ -531,19 +599,33 @@ fun NoteEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    placeholder = { Text("Start writing...") },
+                    placeholder = {
+                        Text(
+                            text = "Start writing…",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     readOnly = uiState.isSaving,
-                    shape = MaterialTheme.shapes.medium
+                    shape = MaterialTheme.shapes.large,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    )
                 )
 
                 val inlineImages = remember(uiState.content, uiState.attachments) {
                     RichText.parseInlineImages(uiState.content)
                 }
                 if (inlineImages.isNotEmpty()) {
-                    Text(
-                        text = "Inline Images",
-                        style = MaterialTheme.typography.labelLarge,
+                    SectionLabel(
+                        text = "INLINE IMAGES",
                         color = MaterialTheme.colorScheme.primary
                     )
                     Row(
@@ -632,9 +714,8 @@ fun NoteEditorScreen(
 
                 val blocks = remember(uiState.content) { RichText.parseBlocks(uiState.content) }
                 if (blocks.any { it.type == BlockType.CHECKLIST }) {
-                    Text(
-                        text = "Checklists",
-                        style = MaterialTheme.typography.labelLarge,
+                    SectionLabel(
+                        text = "CHECKLISTS",
                         color = MaterialTheme.colorScheme.primary
                     )
                     Column(
@@ -661,6 +742,16 @@ fun NoteEditorScreen(
                                         Text(
                                             text = block.text,
                                             style = MaterialTheme.typography.bodyMedium,
+                                            textDecoration = if (block.checked) {
+                                                TextDecoration.LineThrough
+                                            } else {
+                                                null
+                                            },
+                                            color = if (block.checked) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -684,6 +775,13 @@ fun NoteEditorScreen(
     if (attachmentToDelete != null) {
         AlertDialog(
             onDismissRequest = { attachmentToDelete = null },
+            icon = {
+                TonalIcon(
+                    icon = Icons.Default.Delete,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text("Delete attachment?") },
             text = { Text("The file \"${attachmentToDelete?.name}\" will be permanently removed.") },
             confirmButton = {
@@ -691,9 +789,12 @@ fun NoteEditorScreen(
                     onClick = {
                         attachmentToDelete?.let { viewModel.deleteAttachment(it.id) }
                         attachmentToDelete = null
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Delete")
                 }
             },
             dismissButton = {
@@ -707,6 +808,13 @@ fun NoteEditorScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
+            icon = {
+                TonalIcon(
+                    icon = Icons.Default.Close,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text("Discard changes?") },
             text = { Text("Your edits will be lost.") },
             confirmButton = {
@@ -714,7 +822,10 @@ fun NoteEditorScreen(
                     onClick = {
                         showDiscardDialog = false
                         onClose()
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
                     Text("Discard")
                 }
@@ -736,102 +847,132 @@ private fun AttachmentCard(
     onClick: () -> Unit
 ) {
     val fileExists = remember(attachment.uri) { File(attachment.uri).exists() }
+    val thumbnail = remember(attachment.uri, attachment.type, fileExists) {
+        if (fileExists && attachment.type == AttachmentType.IMAGE) {
+            decodeSampledBitmapFromFile(attachment.uri, 420, 260)
+        } else {
+            null
+        }
+    }
 
     Surface(
         modifier = Modifier
-            .width(140.dp)
-            .height(110.dp)
+            .width(156.dp)
+            .height(126.dp)
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 2.dp
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (!fileExists) {
-                    Icon(
-                        imageVector = Icons.Default.BrokenImage,
-                        contentDescription = "Missing file",
-                        modifier = Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                } else if (attachment.type == AttachmentType.IMAGE) {
-                    val bitmap = remember(attachment.uri) {
-                        decodeSampledBitmapFromFile(attachment.uri, 240, 200)
-                    }
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = attachment.name,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .padding(bottom = 2.dp)
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(74.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        !fileExists -> Icon(
+                            imageVector = Icons.Default.BrokenImage,
+                            contentDescription = "Missing file",
+                            modifier = Modifier.size(28.dp),
+                            tint = MaterialTheme.colorScheme.error
                         )
-                    } else {
-                        Icon(
+
+                        attachment.type == AttachmentType.IMAGE && thumbnail != null -> Image(
+                            bitmap = thumbnail.asImageBitmap(),
+                            contentDescription = attachment.name,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+
+                        attachment.type == AttachmentType.IMAGE -> Icon(
                             imageVector = Icons.Default.Image,
                             contentDescription = null,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(28.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )
+
+                        else -> Icon(
+                            imageVector = Icons.Default.PictureAsPdf,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.PictureAsPdf,
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.error
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = attachment.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (fileExists) formatFileSize(attachment.sizeBytes) else "Missing",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (fileExists) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
                     )
                 }
-                Text(
-                    text = attachment.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = if (fileExists) formatFileSize(attachment.sizeBytes) else "Missing",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (fileExists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-                )
             }
 
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(2.dp)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 if (onInsertInline != null && fileExists) {
-                    IconButton(
-                        onClick = onInsertInline,
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AddPhotoAlternate,
-                            contentDescription = "Insert inline",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete attachment",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    AttachmentActionButton(
+                        icon = Icons.Default.AddPhotoAlternate,
+                        contentDescription = "Insert inline",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onInsertInline
                     )
                 }
+                AttachmentActionButton(
+                    icon = Icons.Default.Delete,
+                    contentDescription = "Delete attachment",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onDelete
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun AttachmentActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(26.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(15.dp),
+                tint = tint
+            )
         }
     }
 }
@@ -996,19 +1137,17 @@ private fun MissingNote(
     modifier: Modifier,
     onClose: () -> Unit
 ) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "This note no longer exists.",
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center
+        NoteyEmptyState(
+            icon = Icons.AutoMirrored.Filled.Notes,
+            title = "This note no longer exists",
+            body = "It may have been permanently deleted from this device.",
+            actionLabel = "Go back",
+            onAction = onClose
         )
-        TextButton(onClick = onClose) {
-            Text("Go back")
-        }
     }
 }
 
@@ -1097,35 +1236,40 @@ private fun ReminderBanner(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.tertiaryContainer,
-        shape = MaterialTheme.shapes.small
+        shape = MaterialTheme.shapes.large
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
+            TonalIcon(
+                icon = Icons.Default.Alarm,
+                containerColor = MaterialTheme.colorScheme.tertiary,
+                contentColor = MaterialTheme.colorScheme.onTertiary,
+                size = 32.dp,
+                iconSize = 17.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Alarm,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                SectionLabel(
+                    text = "REMINDER",
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f)
                 )
                 Text(
-                    text = "Reminder: $timeText",
+                    text = timeText,
                     style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
             IconButton(
                 onClick = onClear,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(30.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,

@@ -2,6 +2,7 @@ package com.techvisiondz.notey.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
@@ -18,14 +21,17 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
@@ -36,11 +42,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
+import com.techvisiondz.notey.ui.components.SectionLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -65,11 +73,20 @@ fun FilterBottomSheet(
     onSetUpdatedDateRange: (Long?, Long?) -> Unit,
     onClearAllFilters: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+            )
+        }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -78,144 +95,137 @@ fun FilterBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Filter & Sort Notes",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Refine your view",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Filters update your notes instantly.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (uiState.activeFilterCount > 0) {
-                    TextButton(onClick = onClearAllFilters) {
-                        Text("Clear All")
+                    TextButton(
+                        onClick = onClearAllFilters,
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text("Clear all", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
 
-            // Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Section",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+            FilterGroup(title = "Section") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NoteFilter.entries.forEach { filter ->
-                        FilterChip(
+                        NoteyFilterChip(
                             selected = uiState.currentFilter == filter,
                             onClick = { onSetSectionFilter(filter) },
-                            label = { Text(filter.label()) }
+                            label = filter.label()
                         )
                     }
                 }
             }
 
-            HorizontalDivider()
-
-            // Sort Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Sort Order",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+            FilterGroup(title = "Sort order") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NoteSortOrder.entries.forEach { order ->
-                        FilterChip(
+                        NoteyFilterChip(
                             selected = uiState.sortOrder == order,
                             onClick = { onSetSortOrder(order) },
-                            label = { Text(order.label()) }
+                            label = order.label()
                         )
                     }
                 }
             }
 
-            HorizontalDivider()
-
-            // Quick Toggles
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Quick Filters",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+            FilterGroup(title = "Quick filters") {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
+                    NoteyFilterChip(
                         selected = uiState.onlyFavorites,
                         onClick = { onSetOnlyFavorites(!uiState.onlyFavorites) },
-                        label = { Text("Favorites Only") },
+                        label = "Favorites only",
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Favorite,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     )
-                    FilterChip(
+                    NoteyFilterChip(
                         selected = uiState.onlyPinned,
                         onClick = { onSetOnlyPinned(!uiState.onlyPinned) },
-                        label = { Text("Pinned Only") },
+                        label = "Pinned only",
                         leadingIcon = {
                             Icon(
                                 Icons.Default.PushPin,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     )
-                    FilterChip(
+                    NoteyFilterChip(
                         selected = uiState.hasAttachments,
                         onClick = { onSetHasAttachments(!uiState.hasAttachments) },
-                        label = { Text("With Attachments") },
+                        label = "With attachments",
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Image,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     )
-                    FilterChip(
+                    NoteyFilterChip(
                         selected = uiState.attachmentType == AttachmentType.IMAGE,
                         onClick = { onToggleAttachmentType(AttachmentType.IMAGE) },
-                        label = { Text("Images") },
+                        label = "Images",
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Image,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     )
-                    FilterChip(
+                    NoteyFilterChip(
                         selected = uiState.attachmentType == AttachmentType.PDF,
                         onClick = { onToggleAttachmentType(AttachmentType.PDF) },
-                        label = { Text("PDFs") },
+                        label = "PDFs",
                         leadingIcon = {
                             Icon(
                                 Icons.Default.PictureAsPdf,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     )
-                    FilterChip(
+                    NoteyFilterChip(
                         selected = uiState.hasReminders,
                         onClick = { onSetHasReminders(!uiState.hasReminders) },
-                        label = { Text("With Reminders") },
+                        label = "With reminders",
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Alarm,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     )
@@ -223,28 +233,21 @@ fun FilterBottomSheet(
             }
 
             if (uiState.folders.isNotEmpty()) {
-                HorizontalDivider()
-                // Folders Filter
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Folder",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                FilterGroup(title = "Folder") {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
+                        NoteyFilterChip(
                             selected = uiState.selectedFolderId == null,
                             onClick = { onSetFolderFilter(null) },
-                            label = { Text("All Folders") }
+                            label = "All folders"
                         )
                         uiState.folders.forEach { folder ->
-                            FilterChip(
+                            NoteyFilterChip(
                                 selected = uiState.selectedFolderId == folder.id,
                                 onClick = { onSetFolderFilter(folder.id) },
-                                label = { Text(folder.name) }
+                                label = folder.name
                             )
                         }
                     }
@@ -252,56 +255,101 @@ fun FilterBottomSheet(
             }
 
             if (uiState.tags.isNotEmpty()) {
-                HorizontalDivider()
-                // Tags Filter
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Tags",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                FilterGroup(title = "Tags") {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         uiState.tags.forEach { tag ->
-                            val isSelected = tag.id in uiState.selectedTagIds
-                            FilterChip(
-                                selected = isSelected,
+                            NoteyFilterChip(
+                                selected = tag.id in uiState.selectedTagIds,
                                 onClick = { onToggleTagFilter(tag.id) },
-                                label = { Text(tag.name) }
+                                label = tag.name
                             )
                         }
                     }
                 }
             }
 
-            HorizontalDivider()
-
-            // Date ranges
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Dates",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                DateRangeFilterRow(
-                    label = "Created",
-                    start = uiState.createdAfter,
-                    end = uiState.createdBefore,
-                    onSet = onSetCreatedDateRange
-                )
-                DateRangeFilterRow(
-                    label = "Modified",
-                    start = uiState.updatedAfter,
-                    end = uiState.updatedBefore,
-                    onSet = onSetUpdatedDateRange
-                )
+            FilterGroup(title = "Dates") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DateRangeFilterRow(
+                        label = "Created",
+                        start = uiState.createdAfter,
+                        end = uiState.createdBefore,
+                        onSet = onSetCreatedDateRange
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                    DateRangeFilterRow(
+                        label = "Modified",
+                        start = uiState.updatedAfter,
+                        end = uiState.updatedBefore,
+                        onSet = onSetUpdatedDateRange
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Filters apply to the current section only and never leave your device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
+}
+
+@Composable
+private fun FilterGroup(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(text = title.uppercase(LocalConfiguration.current.locales[0]))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                content = content
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoteyFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    leadingIcon: (@Composable () -> Unit)? = null
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium
+            )
+        },
+        leadingIcon = leadingIcon,
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -321,7 +369,7 @@ private fun DateRangeFilterRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
@@ -330,12 +378,24 @@ private fun DateRangeFilterRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        TextButton(onClick = { showPicker = true }) {
-            Text(if (start == null && end == null) "Any time" else "Change")
+        TextButton(
+            onClick = { showPicker = true },
+            shape = CircleShape
+        ) {
+            Text(
+                text = if (start == null && end == null) "Any time" else "Change",
+                style = MaterialTheme.typography.labelMedium
+            )
         }
         if (start != null || end != null) {
-            TextButton(onClick = { onSet(null, null) }) {
-                Text("Clear")
+            TextButton(
+                onClick = { onSet(null, null) },
+                shape = CircleShape,
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Clear", style = MaterialTheme.typography.labelMedium)
             }
         }
     }

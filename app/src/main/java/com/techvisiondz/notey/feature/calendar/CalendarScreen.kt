@@ -1,10 +1,20 @@
 package com.techvisiondz.notey.feature.calendar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,13 +38,15 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,14 +54,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.techvisiondz.notey.domain.richtext.RichText
+import com.techvisiondz.notey.ui.components.NoteyEmptyState
+import com.techvisiondz.notey.ui.components.SectionLabel
+import com.techvisiondz.notey.ui.components.TonalIcon
+import com.techvisiondz.notey.ui.components.pressScale
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -65,7 +85,8 @@ fun CalendarScreen(
     val uiState by viewModel.uiState.collectAsState()
     val defaultLocale = remember { Locale.getDefault() }
     val monthTitleFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("MMMM yyyy", defaultLocale) }
-    val selectedDateFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy", defaultLocale) }
+    val selectedDateFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("EEEE, MMM d", defaultLocale) }
+    val selectedYearFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("yyyy", defaultLocale) }
     val reminderTimeFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("h:mm a", defaultLocale) }
 
     val month = uiState.selectedMonth
@@ -84,12 +105,29 @@ fun CalendarScreen(
         list
     }
 
+    val notesThisMonth = remember(uiState.noteDates, month) {
+        uiState.noteDates.count { YearMonth.from(it) == month }
+    }
     val today = remember { LocalDate.now() }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Calendar") },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        Text(
+                            text = "Calendar",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Your month at a glance",
+                            style = MaterialTheme.typography.labelMedium,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(
@@ -99,13 +137,18 @@ fun CalendarScreen(
                     }
                 },
                 actions = {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = viewModel::goToToday,
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.padding(end = 12.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
-                        Text("Today")
+                        Text("Today", style = MaterialTheme.typography.labelMedium)
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { padding ->
@@ -114,28 +157,59 @@ fun CalendarScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Month Header
-            Row(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
-                IconButton(onClick = viewModel::previousMonth) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Month")
-                }
-                Text(
-                    text = month.format(monthTitleFormatter),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = viewModel::nextMonth) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Month")
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = viewModel::previousMonth) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Previous month"
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        AnimatedContent(
+                            targetState = month,
+                            transitionSpec = {
+                                fadeIn(tween(220)) togetherWith fadeOut(tween(140))
+                            },
+                            label = "monthTitle"
+                        ) { visibleMonth ->
+                            Text(
+                                text = visibleMonth.format(monthTitleFormatter),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Text(
+                            text = if (notesThisMonth == 1) "1 note this month" else "$notesThisMonth notes this month",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = viewModel::nextMonth) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Next month"
+                        )
+                    }
                 }
             }
 
-            // Days of Week Header
+            Spacer(modifier = Modifier.height(12.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -155,230 +229,369 @@ fun CalendarScreen(
                 }
                 daysOfWeek.forEach { dayOfWeek ->
                     val dayLabel = remember(dayOfWeek, defaultLocale) {
-                        dayOfWeek.getDisplayName(TextStyle.SHORT, defaultLocale).take(1)
+                        dayOfWeek.getDisplayName(TextStyle.NARROW, defaultLocale)
                     }
                     Text(
                         text = dayLabel,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Calendar Days Grid
             LazyVerticalGrid(
                 columns = GridCells.Fixed(7),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 12.dp),
+                contentPadding = PaddingValues(vertical = 6.dp)
             ) {
                 items(calendarDays) { date ->
                     if (date == null) {
                         Spacer(modifier = Modifier.aspectRatio(1f))
                     } else {
-                        val isSelected = date == uiState.selectedDate
-                        val isToday = date == today
-                        val hasNotes = date in uiState.noteDates
-                        val hasReminders = date in uiState.reminderDates
-
-                        Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .padding(2.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                        isToday -> MaterialTheme.colorScheme.surfaceVariant
-                                        else -> MaterialTheme.colorScheme.surface
-                                    }
-                                )
-                                .clickable { viewModel.selectDate(date) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = date.dayOfMonth.toString(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                                    color = when {
-                                        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        isToday -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = Modifier.padding(top = 2.dp)
-                                ) {
-                                    if (hasNotes) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(4.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary)
-                                        )
-                                    }
-                                    if (hasReminders) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(4.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.tertiary)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        CalendarDayCell(
+                            date = date,
+                            isSelected = date == uiState.selectedDate,
+                            isToday = date == today,
+                            hasNotes = date in uiState.noteDates,
+                            hasReminders = date in uiState.reminderDates,
+                            onClick = { viewModel.selectDate(date) }
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Selected Date Content List
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
             ) {
-                Text(
-                    text = uiState.selectedDate.format(selectedDateFormatter),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = uiState.selectedDate.format(selectedDateFormatter),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = uiState.selectedDate.format(selectedYearFormatter),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    val itemCount = uiState.notesForSelectedDate.size +
+                        uiState.remindersForSelectedDate.size
+                    if (itemCount > 0) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = if (itemCount == 1) "1 item" else "$itemCount items",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
 
                 if (uiState.notesForSelectedDate.isEmpty() && uiState.remindersForSelectedDate.isEmpty()) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 32.dp),
-                        contentAlignment = Alignment.TopCenter
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "No notes or reminders for this date.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        NoteyEmptyState(
+                            icon = Icons.AutoMirrored.Filled.EventNote,
+                            title = "A clear day",
+                            body = "No notes or reminders for this date. Enjoy the breathing room."
                         )
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         if (uiState.remindersForSelectedDate.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = "Scheduled Reminders",
-                                    style = MaterialTheme.typography.labelLarge,
+                                SectionLabel(
+                                    text = "SCHEDULED REMINDERS",
                                     color = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                    modifier = Modifier.padding(top = 2.dp)
                                 )
                             }
                             items(uiState.remindersForSelectedDate, key = { "rem_${it.id}" }) { note ->
-                                Card(
-                                    onClick = { onOpenNote(note.id) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Alarm,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = note.title.ifBlank { "Untitled note" },
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            val timeStr = remember(note.reminderTimestamp, defaultLocale) {
-                                                note.reminderTimestamp?.let {
-                                                    Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(reminderTimeFormatter)
-                                                } ?: ""
-                                            }
-                                            Text(
-                                                text = "Due at $timeStr",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                                            )
-                                        }
-                                    }
+                                val timestamp = note.reminderTimestamp
+                                val isPast = timestamp != null && timestamp < System.currentTimeMillis()
+                                val timeStr = remember(timestamp, defaultLocale) {
+                                    timestamp?.let {
+                                        Instant.ofEpochMilli(it)
+                                            .atZone(ZoneId.systemDefault())
+                                            .format(reminderTimeFormatter)
+                                    } ?: ""
                                 }
+                                CalendarReminderCard(
+                                    title = note.title.ifBlank { "Untitled note" },
+                                    timeText = if (isPast) "Was due at $timeStr" else "Due at $timeStr",
+                                    isPast = isPast,
+                                    onClick = { onOpenNote(note.id) }
+                                )
                             }
                         }
 
                         if (uiState.notesForSelectedDate.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = "Notes Activity",
-                                    style = MaterialTheme.typography.labelLarge,
+                                SectionLabel(
+                                    text = "NOTES ACTIVITY",
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                    modifier = Modifier.padding(top = 6.dp)
                                 )
                             }
                             items(uiState.notesForSelectedDate, key = { "note_${it.id}" }) { note ->
-                                Card(
-                                    onClick = { onOpenNote(note.id) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.EventNote,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                            Text(
-                                                text = note.title.ifBlank { "Untitled note" },
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (note.content.isNotBlank()) {
-                                            Text(
-                                                text = RichText.toPlainText(note.content),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
+                                CalendarNoteCard(
+                                    title = note.title.ifBlank { "Untitled note" },
+                                    preview = RichText.toPlainText(note.content),
+                                    onClick = { onOpenNote(note.id) }
+                                )
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarDayCell(
+    date: LocalDate,
+    isSelected: Boolean,
+    isToday: Boolean,
+    hasNotes: Boolean,
+    hasReminders: Boolean,
+    onClick: () -> Unit
+) {
+    val backgroundColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.primary
+            isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            else -> MaterialTheme.colorScheme.surface
+        },
+        animationSpec = tween(220),
+        label = "dayBackground"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.onPrimary
+            isToday -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(220),
+        label = "dayContent"
+    )
+    val dateDescription = remember(date, hasNotes, hasReminders) {
+        buildString {
+            append(date.toString())
+            if (hasNotes) append(", has notes")
+            if (hasReminders) append(", has reminders")
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .padding(2.dp)
+            .clip(CircleShape)
+            .background(backgroundColor)
+            .then(
+                if (isToday && !isSelected) {
+                    Modifier.border(
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = dateDescription },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                color = contentColor
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                if (hasNotes) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
+                    )
+                }
+                if (hasReminders) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                }
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarReminderCard(
+    title: String,
+    timeText: String,
+    isPast: Boolean,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interactionSource),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isPast) {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.tertiaryContainer
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        interactionSource = interactionSource
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TonalIcon(
+                icon = Icons.Default.Alarm,
+                containerColor = if (isPast) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.tertiary
+                },
+                contentColor = if (isPast) {
+                    MaterialTheme.colorScheme.onError
+                } else {
+                    MaterialTheme.colorScheme.onTertiary
+                },
+                size = 36.dp,
+                iconSize = 18.dp
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isPast) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarNoteCard(
+    title: String,
+    preview: String,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interactionSource),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        interactionSource = interactionSource
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TonalIcon(
+                icon = Icons.AutoMirrored.Filled.EventNote,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                size = 36.dp,
+                iconSize = 18.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (preview.isNotBlank()) {
+                    Text(
+                        text = preview,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

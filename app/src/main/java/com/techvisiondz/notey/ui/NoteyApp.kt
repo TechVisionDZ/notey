@@ -1,5 +1,13 @@
 package com.techvisiondz.notey.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -7,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techvisiondz.notey.di.AppContainer
 import com.techvisiondz.notey.feature.backup.BackupScreen
@@ -26,6 +36,12 @@ enum class NoteyScreen {
     DASHBOARD,
     BACKUP
 }
+
+/** Immutable description of what fills the window, used for transitions. */
+private data class NoteyDestination(
+    val screen: NoteyScreen,
+    val editorOpen: Boolean
+)
 
 /**
  * Root navigation for Notey.
@@ -74,54 +90,93 @@ fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
         }
     }
 
-    if (isEditorOpen) {
-        NoteEditorScreen(
-            viewModel = editorViewModel,
-            onClose = {
-                isEditorOpen = false
-                editingNoteId = null
-            }
-        )
+    val destination = if (isEditorOpen) {
+        NoteyDestination(screen = currentScreen, editorOpen = true)
     } else {
-        when (currentScreen) {
-            NoteyScreen.HOME -> HomeScreen(
-                viewModel = homeViewModel,
-                onCreateNote = {
+        NoteyDestination(screen = currentScreen, editorOpen = false)
+    }
+    // Horizontal slides follow the reading direction so RTL transitions feel
+    // identical to LTR ones.
+    val rtlFactor = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+
+    AnimatedContent(
+        targetState = destination,
+        transitionSpec = {
+            val enteringEditor = targetState.editorOpen && !initialState.editorOpen
+            val leavingEditor = !targetState.editorOpen && initialState.editorOpen
+            when {
+                enteringEditor -> {
+                    (slideInHorizontally(tween(320)) { rtlFactor * it / 5 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(320)) { -rtlFactor * it / 14 } + fadeOut(tween(180)))
+                }
+
+                leavingEditor -> {
+                    (slideInHorizontally(tween(300)) { -rtlFactor * it / 14 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(300)) { rtlFactor * it / 5 } + fadeOut(tween(180)))
+                }
+
+                else -> {
+                    val forward = targetState.screen.ordinal > initialState.screen.ordinal
+                    val direction = if (forward) 1 else -1
+                    (slideInHorizontally(tween(300)) { direction * rtlFactor * it / 8 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(300)) { -direction * rtlFactor * it / 12 } + fadeOut(tween(160)))
+                }
+            }.using(SizeTransform(clip = false))
+        },
+        label = "NoteyNavigation"
+    ) { target ->
+        if (target.editorOpen) {
+            NoteEditorScreen(
+                viewModel = editorViewModel,
+                onClose = {
+                    isEditorOpen = false
                     editingNoteId = null
-                    editorViewModel.start(noteId = null)
-                    isEditorOpen = true
-                },
-                onOpenNote = { noteId ->
-                    editingNoteId = noteId
-                    editorViewModel.start(noteId)
-                    isEditorOpen = true
-                },
-                onOpenCalendar = { currentScreen = NoteyScreen.CALENDAR },
-                onOpenDashboard = { currentScreen = NoteyScreen.DASHBOARD },
-                onOpenBackup = { currentScreen = NoteyScreen.BACKUP }
+                }
             )
-            NoteyScreen.CALENDAR -> CalendarScreen(
-                viewModel = calendarViewModel,
-                onOpenNote = { noteId ->
-                    editingNoteId = noteId
-                    editorViewModel.start(noteId)
-                    isEditorOpen = true
-                },
-                onClose = { currentScreen = NoteyScreen.HOME }
-            )
-            NoteyScreen.DASHBOARD -> DashboardScreen(
-                viewModel = dashboardViewModel,
-                onOpenNote = { noteId ->
-                    editingNoteId = noteId
-                    editorViewModel.start(noteId)
-                    isEditorOpen = true
-                },
-                onClose = { currentScreen = NoteyScreen.HOME }
-            )
-            NoteyScreen.BACKUP -> BackupScreen(
-                viewModel = backupViewModel,
-                onClose = { currentScreen = NoteyScreen.HOME }
-            )
+        } else {
+            when (target.screen) {
+                NoteyScreen.HOME -> HomeScreen(
+                    viewModel = homeViewModel,
+                    onCreateNote = {
+                        editingNoteId = null
+                        editorViewModel.start(noteId = null)
+                        isEditorOpen = true
+                    },
+                    onOpenNote = { noteId ->
+                        editingNoteId = noteId
+                        editorViewModel.start(noteId)
+                        isEditorOpen = true
+                    },
+                    onOpenCalendar = { currentScreen = NoteyScreen.CALENDAR },
+                    onOpenDashboard = { currentScreen = NoteyScreen.DASHBOARD },
+                    onOpenBackup = { currentScreen = NoteyScreen.BACKUP }
+                )
+
+                NoteyScreen.CALENDAR -> CalendarScreen(
+                    viewModel = calendarViewModel,
+                    onOpenNote = { noteId ->
+                        editingNoteId = noteId
+                        editorViewModel.start(noteId)
+                        isEditorOpen = true
+                    },
+                    onClose = { currentScreen = NoteyScreen.HOME }
+                )
+
+                NoteyScreen.DASHBOARD -> DashboardScreen(
+                    viewModel = dashboardViewModel,
+                    onOpenNote = { noteId ->
+                        editingNoteId = noteId
+                        editorViewModel.start(noteId)
+                        isEditorOpen = true
+                    },
+                    onClose = { currentScreen = NoteyScreen.HOME }
+                )
+
+                NoteyScreen.BACKUP -> BackupScreen(
+                    viewModel = backupViewModel,
+                    onClose = { currentScreen = NoteyScreen.HOME }
+                )
+            }
         }
     }
 }

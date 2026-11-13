@@ -1,9 +1,20 @@
 package com.techvisiondz.notey.feature.dashboard
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,18 +44,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+import com.techvisiondz.notey.ui.components.SectionLabel
+import com.techvisiondz.notey.ui.components.TonalIcon
+import com.techvisiondz.notey.ui.components.pressScale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -57,12 +78,28 @@ fun DashboardScreen(
     onClose: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val reminderFormatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a", Locale.getDefault()) }
+    val reminderFormatter = remember {
+        DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Productivity Dashboard") },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        Text(
+                            text = "Dashboard",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "A quieter view of your progress",
+                            style = MaterialTheme.typography.labelMedium,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(
@@ -70,7 +107,10 @@ fun DashboardScreen(
                             contentDescription = "Back"
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { padding ->
@@ -79,212 +119,157 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
         ) {
-            item { Spacer(modifier = Modifier.height(4.dp)) }
-
-            // Overview Cards Grid (2-column layout)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        StatCard(
-                            title = "Active Notes",
-                            value = uiState.totalActiveNotes.toString(),
-                            icon = Icons.AutoMirrored.Filled.Notes,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            title = "Created Today",
-                            value = uiState.notesCreatedToday.toString(),
-                            icon = Icons.Default.CalendarToday,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        StatCard(
-                            title = "Created This Week",
-                            value = uiState.notesCreatedThisWeek.toString(),
-                            icon = Icons.Default.DateRange,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            title = "Favorites",
-                            value = uiState.favoriteNotesCount.toString(),
-                            icon = Icons.Default.Favorite,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        StatCard(
-                            title = "Archived",
-                            value = uiState.archivedNotesCount.toString(),
-                            icon = Icons.Default.Archive,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            title = "Pending Reminders",
-                            value = uiState.pendingRemindersCount.toString(),
-                            icon = Icons.Default.Alarm,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    if (uiState.overdueRemindersCount > 0) {
-                        StatCard(
-                            title = "Overdue Reminders",
-                            value = uiState.overdueRemindersCount.toString(),
-                            icon = Icons.Default.ErrorOutline,
-                            isWarning = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            // 7-Day Activity Chart Card
-            item {
-                Card(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Note Creation Activity (7 Days)",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        val maxCount = remember(uiState.creationActivity7Days) {
-                            (uiState.creationActivity7Days.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(120.dp),
-                            horizontalArrangement = Arrangement.SpaceAround,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            uiState.creationActivity7Days.forEach { day ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Bottom,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    if (day.count > 0) {
-                                        Text(
-                                            text = day.count.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                    }
-                                    val barHeightRatio = day.count.toFloat() / maxCount
-                                    Box(
-                                        modifier = Modifier
-                                            .width(16.dp)
-                                            .fillMaxHeight(barHeightRatio.coerceAtLeast(0.05f))
-                                            .background(
-                                                if (day.count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                                shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-                                            )
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = day.dateLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    StatCard(
+                        title = "Active notes",
+                        value = uiState.totalActiveNotes.toString(),
+                        icon = Icons.AutoMirrored.Filled.Notes,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        valueColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        title = "Created today",
+                        value = uiState.notesCreatedToday.toString(),
+                        icon = Icons.Default.CalendarToday,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        valueColor = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
-            // Upcoming Reminders Section Header
             item {
-                Text(
-                    text = "Upcoming Reminders",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(
+                        title = "This week",
+                        value = uiState.notesCreatedThisWeek.toString(),
+                        icon = Icons.Default.DateRange,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        valueColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        title = "Favorites",
+                        value = uiState.favoriteNotesCount.toString(),
+                        icon = Icons.Default.Favorite,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        valueColor = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(
+                        title = "Archived",
+                        value = uiState.archivedNotesCount.toString(),
+                        icon = Icons.Default.Archive,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        valueColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        title = "Reminders",
+                        value = uiState.pendingRemindersCount.toString(),
+                        icon = Icons.Default.Alarm,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        valueColor = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            if (uiState.overdueRemindersCount > 0) {
+                item {
+                    StatCard(
+                        title = "Overdue reminders",
+                        value = uiState.overdueRemindersCount.toString(),
+                        icon = Icons.Default.ErrorOutline,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        valueColor = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            item {
+                ActivityCard(days = uiState.creationActivity7Days)
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    SectionLabel(text = "UPCOMING REMINDERS")
+                    if (uiState.upcomingReminders.isNotEmpty()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = uiState.upcomingReminders.size.toString(),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
             }
 
             if (uiState.upcomingReminders.isEmpty()) {
                 item {
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                        )
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No upcoming reminders scheduled.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(uiState.upcomingReminders, key = { "up_${it.id}" }) { note ->
-                    Card(
-                        onClick = { onOpenNote(note.id) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Alarm,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                            TonalIcon(
+                                icon = Icons.Default.Alarm,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                size = 38.dp,
+                                iconSize = 19.dp
                             )
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = note.title.ifBlank { "Untitled note" },
+                                    text = "Nothing scheduled",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                val timeText = remember(note.reminderTimestamp) {
-                                    note.reminderTimestamp?.let {
-                                        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(reminderFormatter)
-                                    } ?: ""
-                                }
                                 Text(
-                                    text = timeText,
+                                    text = "Add a reminder from any note to see it here.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -292,9 +277,22 @@ fun DashboardScreen(
                         }
                     }
                 }
+            } else {
+                items(uiState.upcomingReminders, key = { "up_${it.id}" }) { note ->
+                    val timeText = remember(note.reminderTimestamp) {
+                        note.reminderTimestamp?.let {
+                            Instant.ofEpochMilli(it)
+                                .atZone(ZoneId.systemDefault())
+                                .format(reminderFormatter)
+                        } ?: ""
+                    }
+                    UpcomingReminderCard(
+                        title = note.title.ifBlank { "Untitled note" },
+                        timeText = timeText,
+                        onClick = { onOpenNote(note.id) }
+                    )
+                }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
@@ -304,32 +302,20 @@ private fun StatCard(
     title: String,
     value: String,
     icon: ImageVector,
-    modifier: Modifier = Modifier,
-    isWarning: Boolean = false
+    containerColor: Color,
+    contentColor: Color,
+    valueColor: Color,
+    modifier: Modifier = Modifier
 ) {
-    val containerColor = if (isWarning) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val contentColor = if (isWarning) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val valueColor = if (isWarning) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = containerColor)
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -347,16 +333,195 @@ private fun StatCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(17.dp),
                     tint = valueColor
                 )
             }
+            AnimatedContent(
+                targetState = value,
+                transitionSpec = {
+                    (slideInVertically(tween(260)) { it / 2 } + fadeIn(tween(220))) togetherWith
+                        (slideOutVertically(tween(200)) { -it / 2 } + fadeOut(tween(160)))
+                },
+                label = "statValue"
+            ) { visibleValue ->
+                Text(
+                    text = visibleValue,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityCard(days: List<DayActivity>) {
+    val maxCount = remember(days) {
+        (days.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
+    }
+    val total = remember(days) { days.sumOf { it.count } }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Creation rhythm",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Last 7 days",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (total > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = if (total == 1) "1 note" else "$total notes",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(132.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                days.forEach { day ->
+                    ActivityBar(
+                        day = day,
+                        maxCount = maxCount,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityBar(
+    day: DayActivity,
+    maxCount: Int,
+    modifier: Modifier = Modifier
+) {
+    val targetRatio = (day.count.toFloat() / maxCount).coerceIn(0f, 1f)
+    val animatedRatio = remember { Animatable(0f) }
+
+    LaunchedEffect(day.count, maxCount) {
+        animatedRatio.animateTo(
+            targetValue = if (day.count > 0) targetRatio.coerceAtLeast(0.06f) else 0.02f,
+            animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)
+        )
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+        modifier = modifier
+    ) {
+        if (day.count > 0) {
             Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
+                text = day.count.toString(),
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = valueColor
+                color = MaterialTheme.colorScheme.primary
             )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        Box(
+            modifier = Modifier
+                .width(18.dp)
+                .fillMaxHeight(animatedRatio.value)
+                .background(
+                    color = if (day.count > 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    shape = RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp)
+                )
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = day.dateLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun UpcomingReminderCard(
+    title: String,
+    timeText: String,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interactionSource),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        interactionSource = interactionSource
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TonalIcon(
+                icon = Icons.Default.Alarm,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                size = 38.dp,
+                iconSize = 19.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

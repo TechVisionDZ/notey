@@ -1,9 +1,17 @@
 package com.techvisiondz.notey.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +26,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +57,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
@@ -59,25 +70,33 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
@@ -92,20 +111,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.model.Tag
+import com.techvisiondz.notey.ui.components.BrandMark
+import com.techvisiondz.notey.ui.components.NoteyEmptyState
+import com.techvisiondz.notey.ui.components.SectionLabel
+import com.techvisiondz.notey.ui.components.TonalIcon
+import com.techvisiondz.notey.ui.components.pressScale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -209,6 +234,7 @@ fun HomeScreen(
                             Text(
                                 text = uiState.destinationSubtitle,
                                 style = MaterialTheme.typography.labelMedium,
+                                letterSpacing = 0.8.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -232,23 +258,37 @@ fun HomeScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.background
                     )
                 )
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
-                FloatingActionButton(
+                ExtendedFloatingActionButton(
                     onClick = onCreateNote,
                     modifier = Modifier.semantics {
                         contentDescription = "Create new note"
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add note"
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "New note",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 6.dp,
+                        pressedElevation = 2.dp
                     )
-                }
+                )
             }
         ) { innerPadding ->
             Column(
@@ -263,15 +303,21 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
+                    TextField(
                         value = uiState.searchQuery,
                         onValueChange = viewModel::updateSearchQuery,
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Search notes, folders, tags…") },
+                        placeholder = {
+                            Text(
+                                text = "Search notes, folders, tags…",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = null
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         },
                         trailingIcon = {
@@ -279,7 +325,8 @@ fun HomeScreen(
                                 IconButton(onClick = viewModel::clearSearch) {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
-                                        contentDescription = "Clear search"
+                                        contentDescription = "Clear search",
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -289,14 +336,36 @@ fun HomeScreen(
                         keyboardActions = KeyboardActions(
                             onSearch = { keyboardController?.hide() }
                         ),
-                        shape = MaterialTheme.shapes.medium
+                        shape = CircleShape,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            cursorColor = MaterialTheme.colorScheme.primary
+                        )
                     )
 
-                    IconButton(onClick = { showFilterSheet = true }) {
+                    FilledTonalIconButton(
+                        onClick = { showFilterSheet = true },
+                        modifier = Modifier.size(52.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    ) {
                         BadgedBox(
                             badge = {
                                 if (uiState.activeFilterCount > 0) {
-                                    Badge { Text(uiState.activeFilterCount.toString()) }
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ) {
+                                        Text(uiState.activeFilterCount.toString())
+                                    }
                                 }
                             }
                         ) {
@@ -308,7 +377,11 @@ fun HomeScreen(
                     }
                 }
 
-                if (uiState.activeFilterCount > 0) {
+                AnimatedVisibility(
+                    visible = uiState.activeFilterCount > 0,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -316,43 +389,31 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Filters:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        SectionLabel(text = "FILTERS")
                         if (uiState.selectedFolderId != null) {
                             val folderName = uiState.folders.firstOrNull { it.id == uiState.selectedFolderId }?.name ?: "Folder"
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setFolderFilter(null) },
-                                label = { Text("Folder: $folderName") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Folder: $folderName",
+                                onClick = { viewModel.setFolderFilter(null) }
                             )
                         }
                         uiState.selectedTagIds.forEach { tagId ->
                             val tagName = uiState.tags.firstOrNull { it.id == tagId }?.name ?: "Tag"
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.toggleTagFilter(tagId) },
-                                label = { Text("Tag: $tagName") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Tag: $tagName",
+                                onClick = { viewModel.toggleTagFilter(tagId) }
                             )
                         }
                         if (uiState.onlyFavorites) {
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setOnlyFavorites(false) },
-                                label = { Text("Favorites") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Favorites",
+                                onClick = { viewModel.setOnlyFavorites(false) }
                             )
                         }
                         if (uiState.onlyPinned) {
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setOnlyPinned(false) },
-                                label = { Text("Pinned") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Pinned",
+                                onClick = { viewModel.setOnlyPinned(false) }
                             )
                         }
                         if (uiState.hasAttachments) {
@@ -361,35 +422,27 @@ fun HomeScreen(
                                 AttachmentType.PDF -> "PDFs"
                                 null -> "Attachments"
                             }
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setHasAttachments(false) },
-                                label = { Text(attachmentLabel) },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = attachmentLabel,
+                                onClick = { viewModel.setHasAttachments(false) }
                             )
                         }
                         if (uiState.hasReminders) {
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setHasReminders(false) },
-                                label = { Text("Reminders") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Reminders",
+                                onClick = { viewModel.setHasReminders(false) }
                             )
                         }
                         if (uiState.createdAfter != null || uiState.createdBefore != null) {
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setCreatedDateRange(null, null) },
-                                label = { Text("Created: ${formatActiveDateRange(uiState.createdAfter, uiState.createdBefore)}") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Created: ${formatActiveDateRange(uiState.createdAfter, uiState.createdBefore)}",
+                                onClick = { viewModel.setCreatedDateRange(null, null) }
                             )
                         }
                         if (uiState.updatedAfter != null || uiState.updatedBefore != null) {
-                            InputChip(
-                                selected = true,
-                                onClick = { viewModel.setUpdatedDateRange(null, null) },
-                                label = { Text("Modified: ${formatActiveDateRange(uiState.updatedAfter, uiState.updatedBefore)}") },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            ActiveFilterChip(
+                                text = "Modified: ${formatActiveDateRange(uiState.updatedAfter, uiState.updatedBefore)}",
+                                onClick = { viewModel.setUpdatedDateRange(null, null) }
                             )
                         }
                         TextButton(onClick = viewModel::clearAllAdvancedFilters) {
@@ -428,6 +481,7 @@ fun HomeScreen(
                         isSearching = uiState.searchQuery.isNotBlank(),
                         hasFilters = uiState.activeFilterCount > 0,
                         onClearFilters = viewModel::clearFilters,
+                        onCreateNote = onCreateNote,
                         destinationName = when {
                             uiState.selectedFolderId != null -> uiState.destinationTitle
                             uiState.selectedTagId != null -> uiState.destinationTitle
@@ -445,12 +499,14 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalItemSpacing = 8.dp
+                        contentPadding = PaddingValues(bottom = 96.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalItemSpacing = 12.dp
                     ) {
                         items(uiState.notes, key = { it.id }) { note ->
                             NoteCard(
                                 note = note,
+                                modifier = Modifier.animateItem(),
                                 searchQuery = uiState.searchQuery,
                                 isTrash = uiState.currentFilter == NoteFilter.TRASH,
                                 onClick = {
@@ -495,6 +551,13 @@ fun HomeScreen(
         val title = uiState.notes.firstOrNull { it.id == id }?.title.orEmpty()
         AlertDialog(
             onDismissRequest = { pendingPermanentDeleteId = null },
+            icon = {
+                TonalIcon(
+                    icon = Icons.Default.Delete,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text("Delete permanently?") },
             text = {
                 Text(
@@ -510,9 +573,12 @@ fun HomeScreen(
                     onClick = {
                         pendingPermanentDeleteId = null
                         viewModel.permanentlyDelete(id)
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
-                    Text("Delete")
+                    Text("Delete forever")
                 }
             },
             dismissButton = {
@@ -526,6 +592,13 @@ fun HomeScreen(
     if (showEmptyTrashDialog) {
         AlertDialog(
             onDismissRequest = { showEmptyTrashDialog = false },
+            icon = {
+                TonalIcon(
+                    icon = Icons.Default.Delete,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text("Empty trash?") },
             text = { Text("All notes in Trash will be removed forever.") },
             confirmButton = {
@@ -533,7 +606,10 @@ fun HomeScreen(
                     onClick = {
                         showEmptyTrashDialog = false
                         viewModel.clearTrash()
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
                     Text("Empty trash")
                 }
@@ -576,28 +652,40 @@ private fun HomeDrawer(
         uiState.selectedFolderId != null ||
         uiState.selectedTagId != null
 
-    ModalDrawerSheet {
+    ModalDrawerSheet(
+        drawerContainerColor = MaterialTheme.colorScheme.surface,
+        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = "Notey",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Local-first notes",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                BrandMark(size = 46.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Notey",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Local-first notes",
+                        style = MaterialTheme.typography.labelMedium,
+                        letterSpacing = 0.6.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.size(8.dp))
 
             DrawerSectionLabel(text = "Library")
 
@@ -704,6 +792,40 @@ private fun HomeDrawer(
                 selected = false,
                 onClick = onManageOrganization
             )
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TonalIcon(
+                        icon = Icons.Default.Security,
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                        size = 36.dp,
+                        iconSize = 18.dp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Stored on this device",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = "No cloud. No tracking. Just your notes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -716,18 +838,17 @@ private fun DrawerSectionLabel(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 28.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 28.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        SectionLabel(text = text.uppercase(LocalConfiguration.current.locales[0]))
         if (onAction != null) {
-            TextButton(onClick = onAction) {
-                Text("Manage")
+            TextButton(
+                onClick = onAction,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) {
+                Text("Manage", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -753,7 +874,16 @@ private fun DrawerDestination(
         },
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = 12.dp)
+        modifier = Modifier.padding(horizontal = 12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            unselectedContainerColor = MaterialTheme.colorScheme.surface,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurface
+        )
     )
 }
 
@@ -768,6 +898,36 @@ private fun DrawerEmptyLabel(text: String) {
 }
 
 @Composable
+private fun ActiveFilterChip(
+    text: String,
+    onClick: () -> Unit
+) {
+    InputChip(
+        selected = true,
+        onClick = onClick,
+        label = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium
+            )
+        },
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Remove filter",
+                modifier = Modifier.size(14.dp)
+            )
+        },
+        shape = CircleShape,
+        colors = InputChipDefaults.inputChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    )
+}
+
+@Composable
 private fun SortControl(
     sortOrder: NoteSortOrder,
     onSortSelected: (NoteSortOrder) -> Unit
@@ -775,14 +935,24 @@ private fun SortControl(
     var expanded by remember { mutableStateOf(false) }
 
     Box {
-        TextButton(onClick = { expanded = true }) {
+        TextButton(
+            onClick = { expanded = true },
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Sort,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(sortOrder.label())
+            Text(
+                text = sortOrder.label(),
+                style = MaterialTheme.typography.labelMedium
+            )
         }
         DropdownMenu(
             expanded = expanded,
@@ -799,7 +969,8 @@ private fun SortControl(
                         if (option == sortOrder) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Selected"
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         } else {
                             Spacer(modifier = Modifier.size(24.dp))
@@ -834,6 +1005,13 @@ private fun OrganizationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = {
+            TonalIcon(
+                icon = Icons.Default.Folder,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        },
         title = { Text("Organize notes") },
         text = {
             Column(
@@ -842,11 +1020,7 @@ private fun OrganizationDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Folders",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+                SectionLabel(text = "FOLDERS")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -887,13 +1061,9 @@ private fun OrganizationDialog(
                     )
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                Text(
-                    text = "Tags",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+                SectionLabel(text = "TAGS")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -971,6 +1141,13 @@ private fun OrganizationDialog(
     folderToDelete?.let { folder ->
         AlertDialog(
             onDismissRequest = { folderToDelete = null },
+            icon = {
+                TonalIcon(
+                    icon = Icons.Default.Delete,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text("Delete folder?") },
             text = {
                 Text(
@@ -982,7 +1159,10 @@ private fun OrganizationDialog(
                     onClick = {
                         onDeleteFolder(folder.id)
                         folderToDelete = null
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
                     Text("Delete folder")
                 }
@@ -998,6 +1178,13 @@ private fun OrganizationDialog(
     tagToDelete?.let { tag ->
         AlertDialog(
             onDismissRequest = { tagToDelete = null },
+            icon = {
+                TonalIcon(
+                    icon = Icons.Default.Delete,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text("Delete tag?") },
             text = {
                 Text(
@@ -1009,7 +1196,10 @@ private fun OrganizationDialog(
                     onClick = {
                         onDeleteTag(tag.id)
                         tagToDelete = null
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
                     Text("Delete tag")
                 }
@@ -1100,7 +1290,21 @@ private fun ColumnScope.LoadingState() {
             .weight(1f),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator()
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeWidth = 3.dp
+            )
+            Text(
+                text = "Gathering your notes…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -1110,6 +1314,7 @@ private fun ColumnScope.EmptyState(
     isSearching: Boolean,
     hasFilters: Boolean,
     onClearFilters: () -> Unit,
+    onCreateNote: () -> Unit,
     destinationName: String?,
     destinationKind: String?
 ) {
@@ -1153,11 +1358,15 @@ private fun ColumnScope.EmptyState(
         )
 
         else -> Triple(
-            Icons.Default.Search,
-            "No notes yet",
-            "Tap the plus button to create your first local note."
+            Icons.AutoMirrored.Filled.Notes,
+            "A blank page awaits",
+            "Capture a thought, a list, or a plan. Everything stays on this device."
         )
     }
+
+    val showClearAction = isSearching || hasFilters
+    val showCreateAction = !showClearAction && destinationName == null &&
+        filter == NoteFilter.ALL
 
     Box(
         modifier = Modifier
@@ -1165,42 +1374,28 @@ private fun ColumnScope.EmptyState(
             .weight(1f),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(32.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(72.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            if (isSearching || hasFilters) {
-                TextButton(onClick = onClearFilters) {
-                    Text("Clear search and filters")
-                }
+        NoteyEmptyState(
+            icon = icon,
+            title = title,
+            body = body,
+            actionLabel = when {
+                showClearAction -> "Clear search & filters"
+                showCreateAction -> "Create a note"
+                else -> null
+            },
+            onAction = when {
+                showClearAction -> onClearFilters
+                showCreateAction -> onCreateNote
+                else -> null
             }
-        }
+        )
     }
 }
 
 @Composable
 private fun NoteCard(
     note: Note,
+    modifier: Modifier = Modifier,
     searchQuery: String = "",
     isTrash: Boolean,
     onClick: () -> Unit,
@@ -1213,25 +1408,49 @@ private fun NoteCard(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val dateText = remember(note.updatedAt) { formatDate(note.updatedAt) }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val isPinned = note.isPinned && !isTrash
+    val isFavorite = note.isFavorite && !isTrash
+    val reminderTimestamp = note.reminderTimestamp
+    val isOverdue = reminderTimestamp != null && !isTrash &&
+        reminderTimestamp < System.currentTimeMillis()
+
+    val containerColor = when {
+        isTrash -> MaterialTheme.colorScheme.surfaceContainer
+        note.isArchived -> MaterialTheme.colorScheme.surfaceContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val border = if (isPinned) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+    } else {
+        null
+    }
 
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScale(interactionSource),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        shape = MaterialTheme.shapes.large,
+        border = border,
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isPinned) 2.dp else 0.dp,
+            pressedElevation = 3.dp
         ),
-        shape = MaterialTheme.shapes.medium
+        interactionSource = interactionSource
     ) {
         Column(
             modifier = Modifier
-                .padding(12.dp)
+                .padding(14.dp)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Top
             ) {
                 val titleText = note.title.ifBlank { "Untitled note" }
                 val highlightedTitle = buildSearchHighlightedText(titleText, searchQuery)
@@ -1248,21 +1467,23 @@ private fun NoteCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                if (note.isPinned && !isTrash) {
+                if (isPinned) {
                     Icon(
                         imageVector = Icons.Default.PushPin,
                         contentDescription = "Pinned",
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(15.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                if (note.isFavorite && !isTrash) {
+                if (isFavorite) {
                     Icon(
                         imageVector = Icons.Default.Favorite,
                         contentDescription = "Favorite",
                         modifier = Modifier
-                            .padding(start = 4.dp)
-                            .size(16.dp),
+                            .padding(top = 2.dp)
+                            .size(15.dp),
                         tint = MaterialTheme.colorScheme.tertiary
                     )
                 }
@@ -1273,8 +1494,10 @@ private fun NoteCard(
                 val highlightedContent = buildSearchHighlightedText(plainText, searchQuery)
                 Text(
                     text = highlightedContent,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = if (note.isArchived && !isTrash) 0.75f else 1f
+                    ),
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1287,33 +1510,71 @@ private fun NoteCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (note.isArchived && !isTrash) {
+                        Icon(
+                            imageVector = Icons.Default.Archive,
+                            contentDescription = "Archived",
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         text = dateText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (note.reminderTimestamp != null && !isTrash) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    if (reminderTimestamp != null && !isTrash) {
+                        val reminderText = remember(reminderTimestamp) {
+                            DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
+                                .format(
+                                    Instant.ofEpochMilli(reminderTimestamp)
+                                        .atZone(ZoneId.systemDefault())
+                                )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isOverdue) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            }
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Alarm,
-                                contentDescription = "Reminder set",
-                                modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = remember(note.reminderTimestamp) {
-                                    DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
-                                        .format(Instant.ofEpochMilli(note.reminderTimestamp).atZone(ZoneId.systemDefault()))
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Alarm,
+                                    contentDescription = if (isOverdue) {
+                                        "Overdue reminder"
+                                    } else {
+                                        "Reminder set"
+                                    },
+                                    modifier = Modifier.size(11.dp),
+                                    tint = if (isOverdue) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
+                                Text(
+                                    text = reminderText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isOverdue) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -1322,13 +1583,14 @@ private fun NoteCard(
                     IconButton(
                         onClick = { menuExpanded = true },
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(30.dp)
                             .semantics { contentDescription = "Note options" }
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -1348,13 +1610,22 @@ private fun NoteCard(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete permanently") },
+                                text = {
+                                    Text(
+                                        text = "Delete permanently",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
                                 onClick = {
                                     menuExpanded = false
                                     onPermanentDeleteClick()
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             )
                         } else {
@@ -1405,13 +1676,22 @@ private fun NoteCard(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Move to trash") },
+                                text = {
+                                    Text(
+                                        text = "Move to trash",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
                                 onClick = {
                                     menuExpanded = false
                                     onDeleteClick()
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             )
                         }
