@@ -1,9 +1,11 @@
 package com.techvisiondz.notey.testing
 
+import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.domain.repository.NoteRepository
+import com.techvisiondz.notey.domain.search.SearchTextNormalizer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -20,6 +22,13 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
 
     /** Test-only tag assignments used by the home filter. */
     val noteTagIds: MutableMap<String, Set<String>> = mutableMapOf()
+
+    /** Test-only display names used by folder/tag search. */
+    val folderNames: MutableMap<String, String> = mutableMapOf()
+    val tagNames: MutableMap<String, String> = mutableMapOf()
+
+    /** Test-only attachment metadata used by attachment filters. */
+    val noteAttachmentTypes: MutableMap<String, Set<AttachmentType>> = mutableMapOf()
 
     var now: Long = 5_000L
     var failReads: Boolean = false
@@ -98,6 +107,40 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
         }.sortedFor(filter, sortOrder)
     }
 
+    override fun observeAdvancedNotes(
+        query: String,
+        filter: NoteFilter,
+        folderId: String?,
+        selectedTagIds: Set<String>,
+        onlyFavorites: Boolean,
+        onlyPinned: Boolean,
+        hasAttachments: Boolean,
+        attachmentType: AttachmentType?,
+        hasReminders: Boolean,
+        createdAfter: Long?,
+        createdBefore: Long?,
+        updatedAfter: Long?,
+        updatedBefore: Long?,
+        sortOrder: NoteSortOrder
+    ): Flow<List<Note>> = observe { all ->
+        all.filter { note ->
+            val attachments = noteAttachmentTypes[note.id].orEmpty()
+            note.matchesSection(filter) &&
+                note.matches(query) &&
+                (folderId == null || note.folderId == folderId) &&
+                (selectedTagIds.isEmpty() || selectedTagIds.any { tagId -> tagId in noteTagIds[note.id].orEmpty() }) &&
+                (!onlyFavorites || note.isFavorite) &&
+                (!onlyPinned || note.isPinned) &&
+                (!hasAttachments || attachments.isNotEmpty()) &&
+                (attachmentType == null || attachmentType in attachments) &&
+                (!hasReminders || note.reminderTimestamp != null) &&
+                (createdAfter == null || note.createdAt >= createdAfter) &&
+                (createdBefore == null || note.createdAt <= createdBefore) &&
+                (updatedAfter == null || note.updatedAt >= updatedAfter) &&
+                (updatedBefore == null || note.updatedAt <= updatedBefore)
+        }.sortedFor(filter, sortOrder)
+    }
+
     override suspend fun saveNote(note: Note) = mutate { all ->
         all.filterNot { it.id == note.id } + note
     }
@@ -165,9 +208,17 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
         if (failWrites) throw IllegalStateException("Database write failed")
     }
 
-    private fun Note.matches(query: String): Boolean =
-        title.contains(query, ignoreCase = true) ||
-            content.contains(query, ignoreCase = true)
+    private fun Note.matches(query: String): Boolean {
+        val terms = SearchTextNormalizer.terms(query)
+        if (terms.isEmpty()) return true
+        val searchable = buildList {
+            add(title)
+            add(content)
+            folderId?.let { folderNames[it]?.let(::add) }
+            noteTagIds[id].orEmpty().forEach { tagId -> tagNames[tagId]?.let(::add) }
+        }.map(SearchTextNormalizer::normalize)
+        return terms.all { term -> searchable.any { text -> text.contains(term) } }
+    }
 
     private fun Note.matchesSection(filter: NoteFilter): Boolean = when (filter) {
         NoteFilter.ALL -> !isDeleted && !isArchived
@@ -185,8 +236,15 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
             NoteSortOrder.RECENTLY_CREATED -> compareByDescending { it.createdAt }
             NoteSortOrder.TITLE_ASCENDING -> compareBy { it.title.lowercase() }
             NoteSortOrder.TITLE_DESCENDING -> compareByDescending { it.title.lowercase() }
+            NoteSortOrder.OLDEST_MODIFIED -> compareBy { it.updatedAt }
+            NoteSortOrder.OLDEST_CREATED -> compareBy { it.createdAt }
+            NoteSortOrder.PINNED_FIRST -> compareByDescending<Note> { it.isPinned }.thenByDescending { it.updatedAt }
+            NoteSortOrder.REMINDERS_FIRST -> compareByDescending<Note> { it.reminderTimestamp != null }.thenByDescending { it.updatedAt }
         }
-        val pinAware = if (filter == NoteFilter.ALL || filter == NoteFilter.FAVORITES) {
+        val pinAware = if (
+            (filter == NoteFilter.ALL || filter == NoteFilter.FAVORITES) &&
+            sortOrder != NoteSortOrder.REMINDERS_FIRST
+        ) {
             compareByDescending<Note> { it.isPinned }.then(comparator)
         } else {
             comparator

@@ -5,5 +5,12 @@ enum class NoteFilter {
     ALL,
     FAVORITES,
     ARCHIVED,
-    TRASH
+    TRASH;
+
+    fun label(): String = when (this) {
+        ALL -> "All notes"
+        FAVORITES -> "Favorites"
+        ARCHIVED -> "Archived"
+        TRASH -> "Trash"
+    }
 }

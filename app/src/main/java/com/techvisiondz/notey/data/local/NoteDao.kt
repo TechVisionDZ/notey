@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Update
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -153,6 +155,24 @@ interface NoteDao {
         tagId: String?,
         sort: Int
     ): Flow<List<NoteEntity>>
+
+    /**
+     * Advanced home query. The SQL is assembled by the note repository so the
+     * user's search can be split into multiple substring terms (Markdown-aware)
+     * while every value remains a bound argument. All referenced tables are
+     * observed so Room re-runs the query when notes, tags, folders or
+     * attachments change.
+     */
+    @RawQuery(
+        observedEntities = [
+            NoteEntity::class,
+            NoteTagCrossRef::class,
+            TagEntity::class,
+            FolderEntity::class,
+            AttachmentEntity::class
+        ]
+    )
+    fun observeAdvancedNotes(query: SupportSQLiteQuery): Flow<List<NoteEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: NoteEntity)

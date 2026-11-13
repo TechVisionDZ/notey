@@ -10,6 +10,7 @@ import com.techvisiondz.notey.domain.repository.NoteRepository
 class NoteUseCases(repository: NoteRepository) {
     val observeNotes = ObserveNotesUseCase(repository)
     val observeAllNonTrashedNotes = ObserveAllNonTrashedNotesUseCase(repository)
+    val observeAdvancedNotes = ObserveAdvancedNotesUseCase(repository)
     val getNote = GetNoteUseCase(repository)
     val createNote = CreateNoteUseCase(repository)
     val updateNote = UpdateNoteUseCase(repository)

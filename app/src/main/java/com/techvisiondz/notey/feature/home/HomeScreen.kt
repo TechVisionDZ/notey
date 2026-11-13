@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import com.techvisiondz.notey.domain.richtext.RichText
 import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -47,6 +50,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,7 +63,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
@@ -93,6 +101,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techvisiondz.notey.domain.model.Folder
+import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
@@ -120,6 +129,7 @@ fun HomeScreen(
     var pendingPermanentDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEmptyTrashDialog by rememberSaveable { mutableStateOf(false) }
     var showOrganizationDialog by rememberSaveable { mutableStateOf(false) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -248,34 +258,145 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search notes...") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null
-                        )
-                    },
-                    trailingIcon = {
-                        if (uiState.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = viewModel::clearSearch) {
-                                Icon(
-                                    imageVector = Icons.Default.Clear,
-                                    contentDescription = "Clear search"
-                                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = viewModel::updateSearchQuery,
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Search notes, folders, tags…") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null
+                            )
+                        },
+                        trailingIcon = {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = viewModel::clearSearch) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear search"
+                                    )
+                                }
                             }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { keyboardController?.hide() }
+                        ),
+                        shape = MaterialTheme.shapes.medium
+                    )
+
+                    IconButton(onClick = { showFilterSheet = true }) {
+                        BadgedBox(
+                            badge = {
+                                if (uiState.activeFilterCount > 0) {
+                                    Badge { Text(uiState.activeFilterCount.toString()) }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = "Filter & Sort"
+                            )
                         }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = { keyboardController?.hide() }
-                    ),
-                    shape = MaterialTheme.shapes.medium
-                )
+                    }
+                }
+
+                if (uiState.activeFilterCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Filters:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (uiState.selectedFolderId != null) {
+                            val folderName = uiState.folders.firstOrNull { it.id == uiState.selectedFolderId }?.name ?: "Folder"
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setFolderFilter(null) },
+                                label = { Text("Folder: $folderName") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        uiState.selectedTagIds.forEach { tagId ->
+                            val tagName = uiState.tags.firstOrNull { it.id == tagId }?.name ?: "Tag"
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.toggleTagFilter(tagId) },
+                                label = { Text("Tag: $tagName") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        if (uiState.onlyFavorites) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setOnlyFavorites(false) },
+                                label = { Text("Favorites") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        if (uiState.onlyPinned) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setOnlyPinned(false) },
+                                label = { Text("Pinned") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        if (uiState.hasAttachments) {
+                            val attachmentLabel = when (uiState.attachmentType) {
+                                AttachmentType.IMAGE -> "Images"
+                                AttachmentType.PDF -> "PDFs"
+                                null -> "Attachments"
+                            }
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setHasAttachments(false) },
+                                label = { Text(attachmentLabel) },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        if (uiState.hasReminders) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setHasReminders(false) },
+                                label = { Text("Reminders") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        if (uiState.createdAfter != null || uiState.createdBefore != null) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setCreatedDateRange(null, null) },
+                                label = { Text("Created: ${formatActiveDateRange(uiState.createdAfter, uiState.createdBefore)}") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        if (uiState.updatedAfter != null || uiState.updatedBefore != null) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.setUpdatedDateRange(null, null) },
+                                label = { Text("Modified: ${formatActiveDateRange(uiState.updatedAfter, uiState.updatedBefore)}") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        TextButton(onClick = viewModel::clearAllAdvancedFilters) {
+                            Text("Clear all", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -285,6 +406,9 @@ fun HomeScreen(
                     Text(
                         text = when {
                             uiState.isLoading -> "Loading notes…"
+                            uiState.searchQuery.isNotBlank() || uiState.activeFilterCount > 0 -> {
+                                if (uiState.notes.size == 1) "1 result" else "${uiState.notes.size} results"
+                            }
                             uiState.notes.size == 1 -> "1 note"
                             else -> "${uiState.notes.size} notes"
                         },
@@ -302,6 +426,8 @@ fun HomeScreen(
                     uiState.notes.isEmpty() -> EmptyState(
                         filter = uiState.currentFilter,
                         isSearching = uiState.searchQuery.isNotBlank(),
+                        hasFilters = uiState.activeFilterCount > 0,
+                        onClearFilters = viewModel::clearFilters,
                         destinationName = when {
                             uiState.selectedFolderId != null -> uiState.destinationTitle
                             uiState.selectedTagId != null -> uiState.destinationTitle
@@ -325,6 +451,7 @@ fun HomeScreen(
                         items(uiState.notes, key = { it.id }) { note ->
                             NoteCard(
                                 note = note,
+                                searchQuery = uiState.searchQuery,
                                 isTrash = uiState.currentFilter == NoteFilter.TRASH,
                                 onClick = {
                                     if (uiState.currentFilter != NoteFilter.TRASH) {
@@ -343,6 +470,25 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showFilterSheet) {
+        FilterBottomSheet(
+            uiState = uiState,
+            onDismiss = { showFilterSheet = false },
+            onSetSectionFilter = viewModel::setSectionFilter,
+            onSetSortOrder = viewModel::setSortOrder,
+            onSetFolderFilter = viewModel::setFolderFilter,
+            onToggleTagFilter = viewModel::toggleTagFilter,
+            onSetOnlyFavorites = viewModel::setOnlyFavorites,
+            onSetOnlyPinned = viewModel::setOnlyPinned,
+            onSetHasAttachments = viewModel::setHasAttachments,
+            onToggleAttachmentType = viewModel::toggleAttachmentType,
+            onSetHasReminders = viewModel::setHasReminders,
+            onSetCreatedDateRange = viewModel::setCreatedDateRange,
+            onSetUpdatedDateRange = viewModel::setUpdatedDateRange,
+            onClearAllFilters = viewModel::clearAllAdvancedFilters
+        )
     }
 
     pendingPermanentDeleteId?.let { id ->
@@ -665,12 +811,7 @@ private fun SortControl(
     }
 }
 
-private fun NoteSortOrder.label(): String = when (this) {
-    NoteSortOrder.RECENTLY_MODIFIED -> "Recently modified"
-    NoteSortOrder.RECENTLY_CREATED -> "Recently created"
-    NoteSortOrder.TITLE_ASCENDING -> "Title A–Z"
-    NoteSortOrder.TITLE_DESCENDING -> "Title Z–A"
-}
+// NoteSortOrder.label() is defined on NoteSortOrder enum in domain model
 
 @Composable
 private fun OrganizationDialog(
@@ -967,17 +1108,19 @@ private fun ColumnScope.LoadingState() {
 private fun ColumnScope.EmptyState(
     filter: NoteFilter,
     isSearching: Boolean,
+    hasFilters: Boolean,
+    onClearFilters: () -> Unit,
     destinationName: String?,
     destinationKind: String?
 ) {
     val (icon, title, body) = when {
-        isSearching -> Triple(
+        isSearching || hasFilters -> Triple(
             Icons.Default.Search,
             "No matching notes",
             if (destinationName != null) {
-                "Nothing in $destinationName matches your search. Try another word or clear the search."
+                "Nothing in $destinationName matches your search or filters. Try another word or clear the filters."
             } else {
-                "Try a different word or clear the search."
+                "Try another word, change a filter, or clear the search."
             }
         )
 
@@ -1046,6 +1189,11 @@ private fun ColumnScope.EmptyState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            if (isSearching || hasFilters) {
+                TextButton(onClick = onClearFilters) {
+                    Text("Clear search and filters")
+                }
+            }
         }
     }
 }
@@ -1053,6 +1201,7 @@ private fun ColumnScope.EmptyState(
 @Composable
 private fun NoteCard(
     note: Note,
+    searchQuery: String = "",
     isTrash: Boolean,
     onClick: () -> Unit,
     onPinClick: () -> Unit,
@@ -1084,8 +1233,10 @@ private fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val titleText = note.title.ifBlank { "Untitled note" }
+                val highlightedTitle = buildSearchHighlightedText(titleText, searchQuery)
                 Text(
-                    text = note.title.ifBlank { "Untitled note" },
+                    text = highlightedTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     fontStyle = if (note.title.isBlank()) {
@@ -1118,8 +1269,10 @@ private fun NoteCard(
             }
 
             if (note.content.isNotBlank()) {
+                val plainText = RichText.toPlainText(note.content)
+                val highlightedContent = buildSearchHighlightedText(plainText, searchQuery)
                 Text(
-                    text = RichText.toPlainText(note.content),
+                    text = highlightedContent,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 4,
@@ -1273,3 +1426,83 @@ private fun formatDate(timestamp: Long): String =
     Instant.ofEpochMilli(timestamp)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+
+private fun formatActiveDateRange(start: Long?, end: Long?): String = when {
+    start != null && end != null -> "${formatDate(start)} – ${formatDate(end)}"
+    start != null -> "from ${formatDate(start)}"
+    end != null -> "until ${formatDate(end)}"
+    else -> "any time"
+}
+
+@Composable
+private fun buildSearchHighlightedText(text: String, query: String): AnnotatedString {
+    if (query.isBlank() || text.isEmpty()) return AnnotatedString(text)
+    val terms = query.trim().split(WHITESPACE).filter { it.isNotBlank() }
+    if (terms.isEmpty()) return AnnotatedString(text)
+
+    val foldedText = foldForHighlight(text)
+    val ranges = mutableListOf<IntRange>()
+    terms.forEach { term ->
+        val foldedTerm = foldForHighlight(term)
+        if (foldedTerm.isEmpty()) return@forEach
+        var index = foldedText.indexOf(foldedTerm)
+        while (index >= 0) {
+            ranges += index until (index + foldedTerm.length)
+            index = foldedText.indexOf(foldedTerm, index + foldedTerm.length)
+        }
+    }
+    if (ranges.isEmpty()) return AnnotatedString(text)
+
+    val merged = mutableListOf<IntRange>()
+    ranges.sortedBy { it.first }.forEach { range ->
+        val previous = merged.lastOrNull()
+        if (previous != null && range.first <= previous.last + 1) {
+            merged[merged.lastIndex] = previous.first..maxOf(previous.last, range.last)
+        } else {
+            merged += range
+        }
+    }
+
+    val highlightStyle = SpanStyle(
+        background = MaterialTheme.colorScheme.primaryContainer,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        fontWeight = FontWeight.Bold
+    )
+    val builder = AnnotatedString.Builder()
+    var cursor = 0
+    merged.forEach { range ->
+        if (range.first > cursor) {
+            builder.append(text.substring(cursor, range.first))
+        }
+        builder.pushStyle(highlightStyle)
+        builder.append(text.substring(range.first, range.last + 1))
+        builder.pop()
+        cursor = range.last + 1
+    }
+    if (cursor < text.length) {
+        builder.append(text.substring(cursor))
+    }
+    return builder.toAnnotatedString()
+}
+
+/**
+ * One-to-one folding (no character removal) so match offsets stay aligned with
+ * the displayed string. Arabic variants are folded the same way as the search
+ * normalizer without needing an index map.
+ */
+private fun foldForHighlight(text: String): String {
+    val builder = StringBuilder(text.length)
+    text.forEach { character ->
+        val mapped = when (character) {
+            '\u0623', '\u0625', '\u0622', '\u0671' -> '\u0627'
+            '\u0649', '\u0626' -> '\u064A'
+            '\u0624' -> '\u0648'
+            '\u0629' -> '\u0647'
+            else -> character
+        }
+        builder.append(mapped.lowercaseChar())
+    }
+    return builder.toString()
+}
+
+private val WHITESPACE = Regex("\\s+")

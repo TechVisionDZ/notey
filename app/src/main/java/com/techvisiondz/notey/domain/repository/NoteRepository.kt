@@ -1,5 +1,6 @@
 package com.techvisiondz.notey.domain.repository
 
+import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
@@ -36,6 +37,23 @@ interface NoteRepository {
         filter: NoteFilter,
         folderId: String?,
         tagId: String?,
+        sortOrder: NoteSortOrder = NoteSortOrder.RECENTLY_MODIFIED
+    ): Flow<List<Note>>
+
+    fun observeAdvancedNotes(
+        query: String = "",
+        filter: NoteFilter = NoteFilter.ALL,
+        folderId: String? = null,
+        selectedTagIds: Set<String> = emptySet(),
+        onlyFavorites: Boolean = false,
+        onlyPinned: Boolean = false,
+        hasAttachments: Boolean = false,
+        attachmentType: AttachmentType? = null,
+        hasReminders: Boolean = false,
+        createdAfter: Long? = null,
+        createdBefore: Long? = null,
+        updatedAfter: Long? = null,
+        updatedBefore: Long? = null,
         sortOrder: NoteSortOrder = NoteSortOrder.RECENTLY_MODIFIED
     ): Flow<List<Note>>
 

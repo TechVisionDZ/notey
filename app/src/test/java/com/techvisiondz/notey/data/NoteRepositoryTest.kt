@@ -3,10 +3,13 @@ package com.techvisiondz.notey.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.techvisiondz.notey.data.local.AttachmentEntity
+import com.techvisiondz.notey.data.local.FolderEntity
 import com.techvisiondz.notey.data.local.NoteTagCrossRef
 import com.techvisiondz.notey.data.local.NoteyDatabase
 import com.techvisiondz.notey.data.local.TagEntity
 import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
+import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Note
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
@@ -325,6 +328,209 @@ class NoteRepositoryTest {
             repository.observeNotes(
                 "note", NoteFilter.ALL, "work", null, NoteSortOrder.TITLE_DESCENDING
             ).first().map { it.id }
+        )
+    }
+
+    @Test
+    fun advancedSearchMatchesMarkdownTermsAndFolderAndTagNames() = runBlocking {
+        database.folderDao().insert(FolderEntity(id = "work", name = "Work Projects", createdAt = 1_000L))
+        database.tagDao().insert(TagEntity(id = "urgent", name = "Urgent", createdAt = 1_000L))
+        repository.saveNote(
+            testNote(
+                id = "match",
+                title = "Ideas",
+                content = "This is **bold** text and *italic* idea",
+                folderId = "work"
+            )
+        )
+        database.tagDao().insertNoteTags(listOf(NoteTagCrossRef(noteId = "match", tagId = "urgent")))
+        repository.saveNote(testNote(id = "other", title = "Other", content = "Nothing here"))
+
+        assertEquals(
+            listOf("match"),
+            repository.observeAdvancedNotes(query = "bold text").first().map { it.id }
+        )
+        assertEquals(
+            listOf("match"),
+            repository.observeAdvancedNotes(query = "projects").first().map { it.id }
+        )
+        assertEquals(
+            listOf("match"),
+            repository.observeAdvancedNotes(query = "urgent").first().map { it.id }
+        )
+        assertEquals(
+            emptyList<String>(),
+            repository.observeAdvancedNotes(query = "bold missing").first().map { it.id }
+        )
+    }
+
+    @Test
+    fun advancedSearchHandlesArabicLetterVariants() = runBlocking {
+        repository.saveNote(testNote(id = "arabic", title = "ملاحظة", content = "أحمد يشري حليب"))
+        repository.saveNote(testNote(id = "other", title = "Another", content = "Nothing"))
+
+        assertEquals(
+            listOf("arabic"),
+            repository.observeAdvancedNotes(query = "احمد").first().map { it.id }
+        )
+        assertEquals(
+            listOf("arabic"),
+            repository.observeAdvancedNotes(query = "حلي").first().map { it.id }
+        )
+    }
+
+    @Test
+    fun advancedFiltersCombineFolderTagFlagsAttachmentsAndDates() = runBlocking {
+        database.folderDao().insert(FolderEntity(id = "work", name = "Work", createdAt = 1_000L))
+        database.tagDao().insert(TagEntity(id = "urgent", name = "Urgent", createdAt = 1_000L))
+        repository.saveNote(
+            Note(
+                id = "match",
+                title = "Target",
+                content = "Content",
+                createdAt = 2_000L,
+                updatedAt = 3_000L,
+                isFavorite = true,
+                isPinned = true,
+                folderId = "work",
+                reminderTimestamp = 50_000L
+            )
+        )
+        repository.saveNote(
+            Note(
+                id = "wrong-folder",
+                title = "Target",
+                content = "Content",
+                createdAt = 2_000L,
+                updatedAt = 3_000L,
+                isFavorite = true,
+                isPinned = true,
+                folderId = "personal",
+                reminderTimestamp = 50_000L
+            )
+        )
+        database.tagDao().insertNoteTags(
+            listOf(
+                NoteTagCrossRef(noteId = "match", tagId = "urgent"),
+                NoteTagCrossRef(noteId = "wrong-folder", tagId = "urgent")
+            )
+        )
+        database.attachmentDao().insertAttachment(
+            AttachmentEntity(
+                id = "image",
+                noteId = "match",
+                uri = "/tmp/missing-image.jpg",
+                name = "image.jpg",
+                mimeType = "image/jpeg",
+                sizeBytes = 10L,
+                type = AttachmentType.IMAGE.name,
+                createdAt = 1_000L
+            )
+        )
+
+        val combined = repository.observeAdvancedNotes(
+            filter = NoteFilter.ALL,
+            folderId = "work",
+            selectedTagIds = setOf("urgent"),
+            onlyFavorites = true,
+            onlyPinned = true,
+            hasAttachments = true,
+            attachmentType = AttachmentType.IMAGE,
+            hasReminders = true,
+            createdAfter = 1_000L,
+            createdBefore = 5_000L,
+            updatedAfter = 1_000L,
+            updatedBefore = 5_000L
+        ).first()
+
+        assertEquals(listOf("match"), combined.map { it.id })
+        assertEquals(
+            emptyList<String>(),
+            repository.observeAdvancedNotes(
+                folderId = "work",
+                hasAttachments = true,
+                attachmentType = AttachmentType.PDF
+            ).first().map { it.id }
+        )
+    }
+
+    @Test
+    fun advancedSearchKeepsArchivedAndTrashedNotesInTheirSections() = runBlocking {
+        repository.saveNote(testNote(id = "active", title = "Kotlin active"))
+        repository.saveNote(testNote(id = "archived", title = "Kotlin archived", isArchived = true))
+        repository.saveNote(testNote(id = "trash", title = "Kotlin trash", isDeleted = true))
+
+        assertEquals(
+            listOf("active"),
+            repository.observeAdvancedNotes(query = "kotlin", filter = NoteFilter.ALL)
+                .first().map { it.id }
+        )
+        assertEquals(
+            listOf("archived"),
+            repository.observeAdvancedNotes(query = "kotlin", filter = NoteFilter.ARCHIVED)
+                .first().map { it.id }
+        )
+        assertEquals(
+            listOf("trash"),
+            repository.observeAdvancedNotes(query = "kotlin", filter = NoteFilter.TRASH)
+                .first().map { it.id }
+        )
+    }
+
+    @Test
+    fun advancedSortingSupportsEveryNewOrder() = runBlocking {
+        repository.saveNote(
+            testNote(id = "a", title = "Alpha", createdAt = 1_000L, updatedAt = 3_000L)
+        )
+        repository.saveNote(
+            testNote(id = "b", title = "Beta", createdAt = 3_000L, updatedAt = 1_000L)
+        )
+        repository.saveNote(
+            testNote(id = "p", title = "Pinned", createdAt = 2_000L, updatedAt = 2_000L, isPinned = true)
+        )
+        repository.saveNote(
+            Note(
+                id = "r",
+                title = "Reminder",
+                content = "Body",
+                createdAt = 500L,
+                updatedAt = 500L,
+                reminderTimestamp = 9_000L
+            )
+        )
+
+        fun ids(order: NoteSortOrder): List<String> = runBlocking {
+            repository.observeAdvancedNotes(sortOrder = order).first().map { it.id }
+        }
+
+        assertEquals(listOf("p", "r", "b", "a"), ids(NoteSortOrder.OLDEST_MODIFIED))
+        assertEquals(listOf("p", "r", "a", "b"), ids(NoteSortOrder.OLDEST_CREATED))
+        assertEquals("p", ids(NoteSortOrder.PINNED_FIRST).first())
+        assertEquals("r", ids(NoteSortOrder.REMINDERS_FIRST).first())
+    }
+
+    @Test
+    fun advancedDateRangesAndEmptyResults() = runBlocking {
+        repository.saveNote(
+            testNote(id = "early", createdAt = 1_000L, updatedAt = 1_000L)
+        )
+        repository.saveNote(
+            testNote(id = "late", createdAt = 3_000L, updatedAt = 4_000L)
+        )
+
+        assertEquals(
+            listOf("late"),
+            repository.observeAdvancedNotes(createdAfter = 2_000L, createdBefore = 5_000L)
+                .first().map { it.id }
+        )
+        assertEquals(
+            listOf("late"),
+            repository.observeAdvancedNotes(updatedAfter = 2_000L)
+                .first().map { it.id }
+        )
+        assertEquals(
+            emptyList<String>(),
+            repository.observeAdvancedNotes(query = "no-such-note").first().map { it.id }
         )
     }
 }
