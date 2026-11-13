@@ -16,6 +16,7 @@ interface NoteRepository {
     fun observeTrashNotes(): Flow<List<Note>>
     fun observeArchivedNotes(): Flow<List<Note>>
     fun observeFavoriteNotes(): Flow<List<Note>>
+    fun observeAllNonTrashedNotes(): Flow<List<Note>>
 
     /**
      * Searches non-trashed notes (active and archived) by title/content.

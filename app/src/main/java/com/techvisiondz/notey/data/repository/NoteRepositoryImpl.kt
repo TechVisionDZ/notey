@@ -38,6 +38,9 @@ class NoteRepositoryImpl(
     override fun observeFavoriteNotes(): Flow<List<Note>> =
         noteDao.observeFavoriteNotes().mapToDomain()
 
+    override fun observeAllNonTrashedNotes(): Flow<List<Note>> =
+        noteDao.observeAllNonTrashedNotes().mapToDomain()
+
     override fun searchNotes(query: String): Flow<List<Note>> =
         noteDao.searchNotes(query).mapToDomain()
 

@@ -48,6 +48,15 @@ interface NoteDao {
     @Query(
         """
         SELECT * FROM notes
+        WHERE isDeleted = 0
+        ORDER BY updatedAt DESC
+        """
+    )
+    fun observeAllNonTrashedNotes(): Flow<List<NoteEntity>>
+
+    @Query(
+        """
+        SELECT * FROM notes
         WHERE id = :id
         LIMIT 1
         """

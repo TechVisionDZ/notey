@@ -45,6 +45,10 @@ class FakeNoteRepository(initialNotes: List<Note> = emptyList()) : NoteRepositor
             .sortedByDescending { it.updatedAt }
     }
 
+    override fun observeAllNonTrashedNotes(): Flow<List<Note>> = observe { all ->
+        all.filter { !it.isDeleted }.sortedByDescending { it.updatedAt }
+    }
+
     override fun searchNotes(query: String): Flow<List<Note>> = observe { all ->
         all.filter { !it.isDeleted && it.matches(query) }.sortedForActive()
     }

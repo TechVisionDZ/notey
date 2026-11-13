@@ -28,8 +28,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -107,6 +109,8 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onCreateNote: () -> Unit,
     onOpenNote: (String) -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenDashboard: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -155,6 +159,14 @@ fun HomeScreen(
                 },
                 onManageOrganization = {
                     showOrganizationDialog = true
+                    closeDrawer()
+                },
+                onOpenCalendar = {
+                    onOpenCalendar()
+                    closeDrawer()
+                },
+                onOpenDashboard = {
+                    onOpenDashboard()
                     closeDrawer()
                 },
                 onOpenBackup = {
@@ -410,6 +422,8 @@ private fun HomeDrawer(
     onFolderSelected: (String) -> Unit,
     onTagSelected: (String) -> Unit,
     onManageOrganization: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenDashboard: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
     val isLibraryDestination = uiState.currentFilter != NoteFilter.ALL ||
@@ -464,6 +478,25 @@ private fun HomeDrawer(
                 icon = Icons.Default.Delete,
                 selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.TRASH,
                 onClick = { onSectionSelected(NoteFilter.TRASH) }
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            DrawerSectionLabel(text = "Productivity")
+
+            DrawerDestination(
+                label = "Calendar",
+                icon = Icons.Default.CalendarMonth,
+                selected = false,
+                onClick = onOpenCalendar
+            )
+            DrawerDestination(
+                label = "Dashboard",
+                icon = Icons.Default.Dashboard,
+                selected = false,
+                onClick = onOpenDashboard
             )
 
             HorizontalDivider(
