@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
@@ -104,7 +105,8 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     viewModel: HomeViewModel,
     onCreateNote: () -> Unit,
-    onOpenNote: (String) -> Unit
+    onOpenNote: (String) -> Unit,
+    onOpenBackup: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -152,6 +154,10 @@ fun HomeScreen(
                 },
                 onManageOrganization = {
                     showOrganizationDialog = true
+                    closeDrawer()
+                },
+                onOpenBackup = {
+                    onOpenBackup()
                     closeDrawer()
                 }
             )
@@ -402,7 +408,8 @@ private fun HomeDrawer(
     onSectionSelected: (NoteFilter) -> Unit,
     onFolderSelected: (String) -> Unit,
     onTagSelected: (String) -> Unit,
-    onManageOrganization: () -> Unit
+    onManageOrganization: () -> Unit,
+    onOpenBackup: () -> Unit
 ) {
     val isLibraryDestination = uiState.currentFilter != NoteFilter.ALL ||
         uiState.selectedFolderId != null ||
@@ -502,6 +509,13 @@ private fun HomeDrawer(
 
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            DrawerDestination(
+                label = "Backup & Restore",
+                icon = Icons.Default.Backup,
+                selected = false,
+                onClick = onOpenBackup
             )
 
             DrawerDestination(

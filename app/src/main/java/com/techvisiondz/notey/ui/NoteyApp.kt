@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techvisiondz.notey.di.AppContainer
+import com.techvisiondz.notey.feature.backup.BackupScreen
+import com.techvisiondz.notey.feature.backup.BackupViewModel
 import com.techvisiondz.notey.feature.editor.NoteEditorScreen
 import com.techvisiondz.notey.feature.editor.NoteEditorViewModel
 import com.techvisiondz.notey.feature.home.HomeScreen
@@ -33,10 +35,15 @@ fun NoteyApp(container: AppContainer) {
             container.attachmentUseCases
         )
     }
+    val backupFactory = remember(container) {
+        BackupViewModel.factory(container.backupUseCases)
+    }
     val homeViewModel: HomeViewModel = viewModel(factory = homeFactory)
     val editorViewModel: NoteEditorViewModel = viewModel(factory = editorFactory)
+    val backupViewModel: BackupViewModel = viewModel(factory = backupFactory)
 
     var isEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var isBackupOpen by rememberSaveable { mutableStateOf(false) }
     var editingNoteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Rehydrate the editor after process recreation without clobbering an
@@ -55,6 +62,11 @@ fun NoteyApp(container: AppContainer) {
                 editingNoteId = null
             }
         )
+    } else if (isBackupOpen) {
+        BackupScreen(
+            viewModel = backupViewModel,
+            onClose = { isBackupOpen = false }
+        )
     } else {
         HomeScreen(
             viewModel = homeViewModel,
@@ -67,6 +79,9 @@ fun NoteyApp(container: AppContainer) {
                 editingNoteId = noteId
                 editorViewModel.start(noteId)
                 isEditorOpen = true
+            },
+            onOpenBackup = {
+                isBackupOpen = true
             }
         )
     }

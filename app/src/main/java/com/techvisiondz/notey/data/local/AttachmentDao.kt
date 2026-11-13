@@ -14,6 +14,9 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY createdAt ASC")
     suspend fun getAttachmentsForNote(noteId: String): List<AttachmentEntity>
 
+    @Query("SELECT * FROM attachments")
+    suspend fun getAllAttachments(): List<AttachmentEntity>
+
     @Query("SELECT * FROM attachments WHERE id = :id")
     suspend fun getAttachmentById(id: String): AttachmentEntity?
 
@@ -25,4 +28,7 @@ interface AttachmentDao {
 
     @Query("DELETE FROM attachments WHERE noteId = :noteId")
     suspend fun deleteAttachmentsForNote(noteId: String)
+
+    @Query("DELETE FROM attachments")
+    suspend fun deleteAllAttachments()
 }

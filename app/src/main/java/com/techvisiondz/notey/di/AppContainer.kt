@@ -3,12 +3,15 @@ package com.techvisiondz.notey.di
 import android.content.Context
 import com.techvisiondz.notey.data.local.NoteyDatabase
 import com.techvisiondz.notey.data.repository.AttachmentRepositoryImpl
+import com.techvisiondz.notey.data.repository.BackupRepositoryImpl
 import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
 import com.techvisiondz.notey.data.repository.OrganizationRepositoryImpl
 import com.techvisiondz.notey.domain.repository.AttachmentRepository
+import com.techvisiondz.notey.domain.repository.BackupRepository
 import com.techvisiondz.notey.domain.repository.NoteRepository
 import com.techvisiondz.notey.domain.repository.OrganizationRepository
 import com.techvisiondz.notey.domain.usecase.AttachmentUseCases
+import com.techvisiondz.notey.domain.usecase.BackupUseCases
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
 import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
 
@@ -37,6 +40,10 @@ class AppContainer(context: Context) {
         AttachmentRepositoryImpl(applicationContext, database.attachmentDao())
     }
 
+    private val backupRepository: BackupRepository by lazy {
+        BackupRepositoryImpl(applicationContext, database)
+    }
+
     val noteUseCases: NoteUseCases by lazy {
         NoteUseCases(noteRepository)
     }
@@ -47,5 +54,9 @@ class AppContainer(context: Context) {
 
     val attachmentUseCases: AttachmentUseCases by lazy {
         AttachmentUseCases(attachmentRepository)
+    }
+
+    val backupUseCases: BackupUseCases by lazy {
+        BackupUseCases(backupRepository)
     }
 }

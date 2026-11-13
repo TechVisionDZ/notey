@@ -11,6 +11,9 @@ interface FolderDao {
     @Query("SELECT * FROM folders ORDER BY LOWER(name) ASC")
     fun observeFolders(): Flow<List<FolderEntity>>
 
+    @Query("SELECT * FROM folders")
+    suspend fun getAllFolders(): List<FolderEntity>
+
     @Query("SELECT * FROM folders WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): FolderEntity?
 
@@ -22,4 +25,7 @@ interface FolderDao {
 
     @Query("DELETE FROM folders WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("DELETE FROM folders")
+    suspend fun deleteAllFolders()
 }

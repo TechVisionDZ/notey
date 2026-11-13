@@ -175,6 +175,12 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE isDeleted = 1")
     suspend fun getTrashNotesList(): List<NoteEntity>
 
+    @Query("SELECT * FROM notes")
+    suspend fun getAllNotes(): List<NoteEntity>
+
     @Query("DELETE FROM notes WHERE isDeleted = 1")
     suspend fun clearTrash()
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteAllNotes()
 }
