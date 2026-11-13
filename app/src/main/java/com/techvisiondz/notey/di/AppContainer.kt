@@ -15,6 +15,7 @@ import com.techvisiondz.notey.domain.usecase.AttachmentUseCases
 import com.techvisiondz.notey.domain.usecase.BackupUseCases
 import com.techvisiondz.notey.domain.usecase.NoteUseCases
 import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
+import com.techvisiondz.notey.settings.UserPreferences
 
 /**
  * Manual dependency container for this small, local-first app.
@@ -24,6 +25,10 @@ import com.techvisiondz.notey.domain.usecase.OrganizationUseCases
  */
 class AppContainer(context: Context) {
     private val applicationContext = context.applicationContext
+
+    val userPreferences: UserPreferences by lazy {
+        UserPreferences(applicationContext)
+    }
 
     private val database: NoteyDatabase by lazy {
         NoteyDatabase.getInstance(applicationContext)

@@ -10,8 +10,11 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.techvisiondz.notey.MainActivity
+import com.techvisiondz.notey.R
 import com.techvisiondz.notey.data.local.NoteyDatabase
 import com.techvisiondz.notey.domain.richtext.RichText
+import com.techvisiondz.notey.settings.UserPreferences
+import com.techvisiondz.notey.settings.withAppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,7 +25,13 @@ class ReminderWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val noteId = inputData.getString(KEY_NOTE_ID) ?: return@withContext Result.failure()
-        val titleInput = inputData.getString(KEY_TITLE) ?: "Note Reminder"
+        // Workers run on the application context, which does not carry the
+        // activity-level language override, so apply the stored language here.
+        val localizedContext = applicationContext.withAppLanguage(
+            UserPreferences(applicationContext).language.value
+        )
+        val titleInput = inputData.getString(KEY_TITLE)
+            ?: localizedContext.getString(R.string.notifications_fallback_title)
         val contentInput = inputData.getString(KEY_CONTENT) ?: ""
 
         val database = NoteyDatabase.getInstance(applicationContext)
@@ -32,25 +41,36 @@ class ReminderWorker(
             return@withContext Result.success()
         }
 
-        val title = noteEntity.title.ifBlank { titleInput.ifBlank { "Untitled note" } }
+        val title = noteEntity.title.ifBlank {
+            titleInput.ifBlank { localizedContext.getString(R.string.common_untitled_note) }
+        }
         val plainContent = RichText.toPlainText(noteEntity.content.ifBlank { contentInput })
-        val textPreview = if (plainContent.isNotBlank()) plainContent else "You have a reminder for this note."
+        val textPreview = if (plainContent.isNotBlank()) {
+            plainContent
+        } else {
+            localizedContext.getString(R.string.notifications_fallback_body)
+        }
 
-        showNotification(noteId, title, textPreview)
+        showNotification(noteId, title, textPreview, localizedContext)
         Result.success()
     }
 
-    private fun showNotification(noteId: String, title: String, text: String) {
+    private fun showNotification(
+        noteId: String,
+        title: String,
+        text: String,
+        localizedContext: Context
+    ) {
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val channelId = "reminders_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Reminders",
+                localizedContext.getString(R.string.notifications_channel_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifications for scheduled note reminders"
+                description = localizedContext.getString(R.string.notifications_channel_description)
             }
             notificationManager.createNotificationChannel(channel)
         }

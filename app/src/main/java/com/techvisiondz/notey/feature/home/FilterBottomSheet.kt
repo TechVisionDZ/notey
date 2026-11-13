@@ -43,12 +43,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.NoteFilter
 import com.techvisiondz.notey.domain.model.NoteSortOrder
 import com.techvisiondz.notey.ui.components.SectionLabel
+import com.techvisiondz.notey.ui.localizedDateTimeFormatter
+import com.techvisiondz.notey.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -100,12 +103,12 @@ fun FilterBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Refine your view",
+                        text = stringResource(R.string.filter_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Filters update your notes instantly.",
+                        text = stringResource(R.string.filter_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -117,12 +120,12 @@ fun FilterBottomSheet(
                             contentColor = MaterialTheme.colorScheme.primary
                         )
                     ) {
-                        Text("Clear all", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.action_clear_all), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
 
-            FilterGroup(title = "Section") {
+            FilterGroup(title = stringResource(R.string.filter_section)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -131,13 +134,13 @@ fun FilterBottomSheet(
                         NoteyFilterChip(
                             selected = uiState.currentFilter == filter,
                             onClick = { onSetSectionFilter(filter) },
-                            label = filter.label()
+                            label = filter.localizedLabel()
                         )
                     }
                 }
             }
 
-            FilterGroup(title = "Sort order") {
+            FilterGroup(title = stringResource(R.string.filter_sort)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -146,13 +149,13 @@ fun FilterBottomSheet(
                         NoteyFilterChip(
                             selected = uiState.sortOrder == order,
                             onClick = { onSetSortOrder(order) },
-                            label = order.label()
+                            label = order.localizedLabel()
                         )
                     }
                 }
             }
 
-            FilterGroup(title = "Quick filters") {
+            FilterGroup(title = stringResource(R.string.filter_quick)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -160,7 +163,7 @@ fun FilterBottomSheet(
                     NoteyFilterChip(
                         selected = uiState.onlyFavorites,
                         onClick = { onSetOnlyFavorites(!uiState.onlyFavorites) },
-                        label = "Favorites only",
+                        label = stringResource(R.string.filter_favorites_only),
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Favorite,
@@ -172,7 +175,7 @@ fun FilterBottomSheet(
                     NoteyFilterChip(
                         selected = uiState.onlyPinned,
                         onClick = { onSetOnlyPinned(!uiState.onlyPinned) },
-                        label = "Pinned only",
+                        label = stringResource(R.string.filter_pinned_only),
                         leadingIcon = {
                             Icon(
                                 Icons.Default.PushPin,
@@ -184,7 +187,7 @@ fun FilterBottomSheet(
                     NoteyFilterChip(
                         selected = uiState.hasAttachments,
                         onClick = { onSetHasAttachments(!uiState.hasAttachments) },
-                        label = "With attachments",
+                        label = stringResource(R.string.filter_with_attachments),
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Image,
@@ -196,7 +199,7 @@ fun FilterBottomSheet(
                     NoteyFilterChip(
                         selected = uiState.attachmentType == AttachmentType.IMAGE,
                         onClick = { onToggleAttachmentType(AttachmentType.IMAGE) },
-                        label = "Images",
+                        label = stringResource(R.string.common_images),
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Image,
@@ -208,7 +211,7 @@ fun FilterBottomSheet(
                     NoteyFilterChip(
                         selected = uiState.attachmentType == AttachmentType.PDF,
                         onClick = { onToggleAttachmentType(AttachmentType.PDF) },
-                        label = "PDFs",
+                        label = stringResource(R.string.common_pdfs),
                         leadingIcon = {
                             Icon(
                                 Icons.Default.PictureAsPdf,
@@ -220,7 +223,7 @@ fun FilterBottomSheet(
                     NoteyFilterChip(
                         selected = uiState.hasReminders,
                         onClick = { onSetHasReminders(!uiState.hasReminders) },
-                        label = "With reminders",
+                        label = stringResource(R.string.filter_with_reminders),
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Alarm,
@@ -233,7 +236,7 @@ fun FilterBottomSheet(
             }
 
             if (uiState.folders.isNotEmpty()) {
-                FilterGroup(title = "Folder") {
+                FilterGroup(title = stringResource(R.string.filter_folder)) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -241,7 +244,7 @@ fun FilterBottomSheet(
                         NoteyFilterChip(
                             selected = uiState.selectedFolderId == null,
                             onClick = { onSetFolderFilter(null) },
-                            label = "All folders"
+                            label = stringResource(R.string.filter_all_folders)
                         )
                         uiState.folders.forEach { folder ->
                             NoteyFilterChip(
@@ -255,7 +258,7 @@ fun FilterBottomSheet(
             }
 
             if (uiState.tags.isNotEmpty()) {
-                FilterGroup(title = "Tags") {
+                FilterGroup(title = stringResource(R.string.filter_tags)) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -271,10 +274,10 @@ fun FilterBottomSheet(
                 }
             }
 
-            FilterGroup(title = "Dates") {
+            FilterGroup(title = stringResource(R.string.filter_dates)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DateRangeFilterRow(
-                        label = "Created",
+                        label = stringResource(R.string.filter_created),
                         start = uiState.createdAfter,
                         end = uiState.createdBefore,
                         onSet = onSetCreatedDateRange
@@ -284,7 +287,7 @@ fun FilterBottomSheet(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                     )
                     DateRangeFilterRow(
-                        label = "Modified",
+                        label = stringResource(R.string.filter_modified),
                         start = uiState.updatedAfter,
                         end = uiState.updatedBefore,
                         onSet = onSetUpdatedDateRange
@@ -293,7 +296,7 @@ fun FilterBottomSheet(
             }
 
             Text(
-                text = "Filters apply to the current section only and never leave your device.",
+                text = stringResource(R.string.filter_footer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -383,7 +386,11 @@ private fun DateRangeFilterRow(
             shape = CircleShape
         ) {
             Text(
-                text = if (start == null && end == null) "Any time" else "Change",
+                text = if (start == null && end == null) {
+                    stringResource(R.string.filter_any_time)
+                } else {
+                    stringResource(R.string.action_change)
+                },
                 style = MaterialTheme.typography.labelMedium
             )
         }
@@ -395,7 +402,7 @@ private fun DateRangeFilterRow(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Text("Clear", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.action_clear), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -417,12 +424,12 @@ private fun DateRangeFilterRow(
                         showPicker = false
                     }
                 ) {
-                    Text("Apply")
+                    Text(stringResource(R.string.action_apply))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         ) {
@@ -435,17 +442,18 @@ private fun DateRangeFilterRow(
     }
 }
 
+@Composable
 private fun formatDateRange(start: Long?, end: Long?): String = when {
     start != null && end != null -> "${formatDay(start)} – ${formatDay(end)}"
-    start != null -> "From ${formatDay(start)}"
-    end != null -> "Until ${formatDay(end)}"
-    else -> "Any time"
+    start != null -> stringResource(R.string.filter_from, formatDay(start))
+    end != null -> stringResource(R.string.filter_until, formatDay(end))
+    else -> stringResource(R.string.filter_any_time)
 }
 
 private fun formatDay(timestamp: Long): String =
     Instant.ofEpochMilli(timestamp)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+        .format(localizedDateTimeFormatter("MMMdyyyy"))
 
 /** DatePickerDialog works in UTC midnights; filters compare local-day boundaries. */
 private fun pickerMillisToLocalDayStart(millis: Long): Long =

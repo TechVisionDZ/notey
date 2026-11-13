@@ -54,6 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techvisiondz.notey.domain.richtext.RichText
+import com.techvisiondz.notey.R
+import com.techvisiondz.notey.ui.localizedDateTimeFormatter
 import com.techvisiondz.notey.ui.components.NoteyEmptyState
 import com.techvisiondz.notey.ui.components.SectionLabel
 import com.techvisiondz.notey.ui.components.TonalIcon
@@ -84,10 +88,10 @@ fun CalendarScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val defaultLocale = remember { Locale.getDefault() }
-    val monthTitleFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("MMMM yyyy", defaultLocale) }
-    val selectedDateFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("EEEE, MMM d", defaultLocale) }
-    val selectedYearFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("yyyy", defaultLocale) }
-    val reminderTimeFormatter = remember(defaultLocale) { DateTimeFormatter.ofPattern("h:mm a", defaultLocale) }
+    val monthTitleFormatter = remember(defaultLocale) { localizedDateTimeFormatter("MMMMyyyy", defaultLocale) }
+    val selectedDateFormatter = remember(defaultLocale) { localizedDateTimeFormatter("EEEEMMMd", defaultLocale) }
+    val selectedYearFormatter = remember(defaultLocale) { localizedDateTimeFormatter("yyyy", defaultLocale) }
+    val reminderTimeFormatter = remember(defaultLocale) { localizedDateTimeFormatter("hm", defaultLocale) }
 
     val month = uiState.selectedMonth
     val firstDayOfMonth = remember(month) { month.atDay(1) }
@@ -116,12 +120,12 @@ fun CalendarScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         Text(
-                            text = "Calendar",
+                            text = stringResource(R.string.calendar_title),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Your month at a glance",
+                            text = stringResource(R.string.calendar_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             letterSpacing = 0.8.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -132,7 +136,7 @@ fun CalendarScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.action_back)
                         )
                     }
                 },
@@ -143,7 +147,7 @@ fun CalendarScreen(
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
-                        Text("Today", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.calendar_today), style = MaterialTheme.typography.labelMedium)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -172,7 +176,7 @@ fun CalendarScreen(
                     IconButton(onClick = viewModel::previousMonth) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous month"
+                            contentDescription = stringResource(R.string.calendar_prev_month_cd)
                         )
                     }
                     Column(
@@ -194,7 +198,11 @@ fun CalendarScreen(
                             )
                         }
                         Text(
-                            text = if (notesThisMonth == 1) "1 note this month" else "$notesThisMonth notes this month",
+                            text = pluralStringResource(
+                                R.plurals.calendar_month_notes,
+                                notesThisMonth,
+                                notesThisMonth
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -202,7 +210,7 @@ fun CalendarScreen(
                     IconButton(onClick = viewModel::nextMonth) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next month"
+                            contentDescription = stringResource(R.string.calendar_next_month_cd)
                         )
                     }
                 }
@@ -299,7 +307,11 @@ fun CalendarScreen(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                text = if (itemCount == 1) "1 item" else "$itemCount items",
+                                text = pluralStringResource(
+                                    R.plurals.calendar_item_count,
+                                    itemCount,
+                                    itemCount
+                                ),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -315,8 +327,8 @@ fun CalendarScreen(
                     ) {
                         NoteyEmptyState(
                             icon = Icons.AutoMirrored.Filled.EventNote,
-                            title = "A clear day",
-                            body = "No notes or reminders for this date. Enjoy the breathing room."
+                            title = stringResource(R.string.calendar_clear_day_title),
+                            body = stringResource(R.string.calendar_clear_day_body)
                         )
                     }
                 } else {
@@ -328,7 +340,7 @@ fun CalendarScreen(
                         if (uiState.remindersForSelectedDate.isNotEmpty()) {
                             item {
                                 SectionLabel(
-                                    text = "SCHEDULED REMINDERS",
+                                    text = stringResource(R.string.calendar_scheduled_reminders),
                                     color = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier.padding(top = 2.dp)
                                 )
@@ -344,8 +356,12 @@ fun CalendarScreen(
                                     } ?: ""
                                 }
                                 CalendarReminderCard(
-                                    title = note.title.ifBlank { "Untitled note" },
-                                    timeText = if (isPast) "Was due at $timeStr" else "Due at $timeStr",
+                                    title = note.title.ifBlank { stringResource(R.string.common_untitled_note) },
+                                    timeText = if (isPast) {
+                                        stringResource(R.string.calendar_was_due_at, timeStr)
+                                    } else {
+                                        stringResource(R.string.calendar_due_at, timeStr)
+                                    },
                                     isPast = isPast,
                                     onClick = { onOpenNote(note.id) }
                                 )
@@ -355,14 +371,14 @@ fun CalendarScreen(
                         if (uiState.notesForSelectedDate.isNotEmpty()) {
                             item {
                                 SectionLabel(
-                                    text = "NOTES ACTIVITY",
+                                    text = stringResource(R.string.calendar_notes_activity),
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                             }
                             items(uiState.notesForSelectedDate, key = { "note_${it.id}" }) { note ->
                                 CalendarNoteCard(
-                                    title = note.title.ifBlank { "Untitled note" },
+                                    title = note.title.ifBlank { stringResource(R.string.common_untitled_note) },
                                     preview = RichText.toPlainText(note.content),
                                     onClick = { onOpenNote(note.id) }
                                 )
@@ -402,11 +418,13 @@ private fun CalendarDayCell(
         animationSpec = tween(220),
         label = "dayContent"
     )
-    val dateDescription = remember(date, hasNotes, hasReminders) {
+    val notesSuffix = stringResource(R.string.calendar_day_notes_cd)
+    val remindersSuffix = stringResource(R.string.calendar_day_reminders_cd)
+    val dateDescription = remember(date, hasNotes, hasReminders, notesSuffix, remindersSuffix) {
         buildString {
             append(date.toString())
-            if (hasNotes) append(", has notes")
-            if (hasReminders) append(", has reminders")
+            if (hasNotes) append(notesSuffix)
+            if (hasReminders) append(remindersSuffix)
         }
     }
 

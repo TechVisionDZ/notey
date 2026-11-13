@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,12 +30,22 @@ import com.techvisiondz.notey.feature.editor.NoteEditorScreen
 import com.techvisiondz.notey.feature.editor.NoteEditorViewModel
 import com.techvisiondz.notey.feature.home.HomeScreen
 import com.techvisiondz.notey.feature.home.HomeViewModel
+import com.techvisiondz.notey.feature.settings.AboutScreen
+import com.techvisiondz.notey.feature.settings.NotificationsScreen
+import com.techvisiondz.notey.feature.settings.PermissionsScreen
+import com.techvisiondz.notey.feature.settings.PrivacyPolicyScreen
+import com.techvisiondz.notey.feature.settings.SettingsScreen
 
 enum class NoteyScreen {
     HOME,
     CALENDAR,
     DASHBOARD,
-    BACKUP
+    BACKUP,
+    SETTINGS,
+    ABOUT,
+    PRIVACY,
+    PERMISSIONS,
+    NOTIFICATIONS
 }
 
 /** Immutable description of what fills the window, used for transitions. */
@@ -99,6 +110,17 @@ fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
     // identical to LTR ones.
     val rtlFactor = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
 
+    BackHandler(enabled = !isEditorOpen && currentScreen != NoteyScreen.HOME) {
+        currentScreen = when (currentScreen) {
+            NoteyScreen.ABOUT,
+            NoteyScreen.PRIVACY,
+            NoteyScreen.PERMISSIONS,
+            NoteyScreen.NOTIFICATIONS -> NoteyScreen.SETTINGS
+
+            else -> NoteyScreen.HOME
+        }
+    }
+
     AnimatedContent(
         targetState = destination,
         transitionSpec = {
@@ -149,7 +171,8 @@ fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
                     },
                     onOpenCalendar = { currentScreen = NoteyScreen.CALENDAR },
                     onOpenDashboard = { currentScreen = NoteyScreen.DASHBOARD },
-                    onOpenBackup = { currentScreen = NoteyScreen.BACKUP }
+                    onOpenBackup = { currentScreen = NoteyScreen.BACKUP },
+                    onOpenSettings = { currentScreen = NoteyScreen.SETTINGS }
                 )
 
                 NoteyScreen.CALENDAR -> CalendarScreen(
@@ -175,6 +198,31 @@ fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
                 NoteyScreen.BACKUP -> BackupScreen(
                     viewModel = backupViewModel,
                     onClose = { currentScreen = NoteyScreen.HOME }
+                )
+
+                NoteyScreen.SETTINGS -> SettingsScreen(
+                    userPreferences = container.userPreferences,
+                    onOpenNotifications = { currentScreen = NoteyScreen.NOTIFICATIONS },
+                    onOpenPermissions = { currentScreen = NoteyScreen.PERMISSIONS },
+                    onOpenPrivacy = { currentScreen = NoteyScreen.PRIVACY },
+                    onOpenAbout = { currentScreen = NoteyScreen.ABOUT },
+                    onClose = { currentScreen = NoteyScreen.HOME }
+                )
+
+                NoteyScreen.ABOUT -> AboutScreen(
+                    onClose = { currentScreen = NoteyScreen.SETTINGS }
+                )
+
+                NoteyScreen.PRIVACY -> PrivacyPolicyScreen(
+                    onClose = { currentScreen = NoteyScreen.SETTINGS }
+                )
+
+                NoteyScreen.PERMISSIONS -> PermissionsScreen(
+                    onClose = { currentScreen = NoteyScreen.SETTINGS }
+                )
+
+                NoteyScreen.NOTIFICATIONS -> NotificationsScreen(
+                    onClose = { currentScreen = NoteyScreen.SETTINGS }
                 )
             }
         }

@@ -57,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,10 +67,10 @@ import androidx.compose.ui.unit.sp
 import com.techvisiondz.notey.ui.components.SectionLabel
 import com.techvisiondz.notey.ui.components.TonalIcon
 import com.techvisiondz.notey.ui.components.pressScale
+import com.techvisiondz.notey.R
+import com.techvisiondz.notey.ui.localizedDateTimeFormatter
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +81,7 @@ fun DashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val reminderFormatter = remember {
-        DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
+        localizedDateTimeFormatter("MMMdyyyyHm")
     }
 
     Scaffold(
@@ -88,12 +90,12 @@ fun DashboardScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         Text(
-                            text = "Dashboard",
+                            text = stringResource(R.string.dashboard_title),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "A quieter view of your progress",
+                            text = stringResource(R.string.dashboard_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             letterSpacing = 0.8.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -104,7 +106,7 @@ fun DashboardScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.action_back)
                         )
                     }
                 },
@@ -128,7 +130,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     StatCard(
-                        title = "Active notes",
+                        title = stringResource(R.string.dashboard_active_notes),
                         value = uiState.totalActiveNotes.toString(),
                         icon = Icons.AutoMirrored.Filled.Notes,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -137,7 +139,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     StatCard(
-                        title = "Created today",
+                        title = stringResource(R.string.dashboard_created_today),
                         value = uiState.notesCreatedToday.toString(),
                         icon = Icons.Default.CalendarToday,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -154,7 +156,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     StatCard(
-                        title = "This week",
+                        title = stringResource(R.string.dashboard_this_week),
                         value = uiState.notesCreatedThisWeek.toString(),
                         icon = Icons.Default.DateRange,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -163,7 +165,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     StatCard(
-                        title = "Favorites",
+                        title = stringResource(R.string.dashboard_favorites),
                         value = uiState.favoriteNotesCount.toString(),
                         icon = Icons.Default.Favorite,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -180,7 +182,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     StatCard(
-                        title = "Archived",
+                        title = stringResource(R.string.dashboard_archived),
                         value = uiState.archivedNotesCount.toString(),
                         icon = Icons.Default.Archive,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -189,7 +191,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     StatCard(
-                        title = "Reminders",
+                        title = stringResource(R.string.dashboard_reminders),
                         value = uiState.pendingRemindersCount.toString(),
                         icon = Icons.Default.Alarm,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -203,7 +205,7 @@ fun DashboardScreen(
             if (uiState.overdueRemindersCount > 0) {
                 item {
                     StatCard(
-                        title = "Overdue reminders",
+                        title = stringResource(R.string.dashboard_overdue_reminders),
                         value = uiState.overdueRemindersCount.toString(),
                         icon = Icons.Default.ErrorOutline,
                         containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -226,7 +228,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    SectionLabel(text = "UPCOMING REMINDERS")
+                    SectionLabel(text = stringResource(R.string.dashboard_upcoming))
                     if (uiState.upcomingReminders.isNotEmpty()) {
                         Surface(
                             shape = CircleShape,
@@ -264,12 +266,12 @@ fun DashboardScreen(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Nothing scheduled",
+                                    text = stringResource(R.string.dashboard_nothing_scheduled),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Add a reminder from any note to see it here.",
+                                    text = stringResource(R.string.dashboard_add_reminder_hint),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -287,7 +289,7 @@ fun DashboardScreen(
                         } ?: ""
                     }
                     UpcomingReminderCard(
-                        title = note.title.ifBlank { "Untitled note" },
+                        title = note.title.ifBlank { stringResource(R.string.common_untitled_note) },
                         timeText = timeText,
                         onClick = { onOpenNote(note.id) }
                     )
@@ -376,12 +378,12 @@ private fun ActivityCard(days: List<DayActivity>) {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Creation rhythm",
+                        text = stringResource(R.string.dashboard_creation_rhythm),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Last 7 days",
+                        text = stringResource(R.string.dashboard_last_7_days),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -392,7 +394,11 @@ private fun ActivityCard(days: List<DayActivity>) {
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
-                            text = if (total == 1) "1 note" else "$total notes",
+                            text = pluralStringResource(
+                                R.plurals.dashboard_note_count,
+                                total,
+                                total
+                            ),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer

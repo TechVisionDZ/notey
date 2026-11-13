@@ -1,3 +1,401 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Notey</string>
+
+    <!-- Shared actions and labels -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_change">Change</string>
+    <string name="action_add">Add</string>
+    <string name="action_done">Done</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_back">Back</string>
+    <string name="action_manage">Manage</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_clear_all">Clear all</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_keep_editing">Keep editing</string>
+    <string name="action_merge">Merge</string>
+    <string name="action_replace_ellipsis">Replace…</string>
+    <string name="common_folder">Folder</string>
+    <string name="common_tag">Tag</string>
+    <string name="common_untitled_note">Untitled note</string>
+    <string name="common_missing">Missing</string>
+    <string name="common_images">Images</string>
+    <string name="common_pdfs">PDFs</string>
+    <string name="common_attachments">Attachments</string>
+    <string name="common_reminders">Reminders</string>
+    <string name="common_favorites">Favorites</string>
+    <string name="common_pinned">Pinned</string>
+    <string name="common_archived">Archived</string>
+    <string name="common_trash">Trash</string>
+    <string name="common_all_notes">All notes</string>
+    <string name="common_offline">Offline</string>
+    <string name="common_selected">Selected</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_database">Database read/write failed</string>
+
+    <!-- Home -->
+    <string name="home_nav_open">Open navigation</string>
+    <string name="home_clear_search_filters_cd">Clear search and filters</string>
+    <string name="home_empty_trash_cd">Empty trash</string>
+    <string name="home_new_note">New note</string>
+    <string name="home_create_note_cd">Create new note</string>
+    <string name="home_search_placeholder">Search notes, folders, tags…</string>
+    <string name="home_clear_search_cd">Clear search</string>
+    <string name="home_filter_sort_cd">Filter and sort</string>
+    <string name="home_filters_label">FILTERS</string>
+    <string name="home_folder_filter">Folder: %1$s</string>
+    <string name="home_tag_filter">Tag: %1$s</string>
+    <string name="home_created_filter">Created: %1$s</string>
+    <string name="home_modified_filter">Modified: %1$s</string>
+    <string name="home_loading_notes">Loading notes…</string>
+    <string name="home_local_notes">Local notes</string>
+    <string name="home_local_first_notes">Local-first notes</string>
+    <string name="home_clear_all_filters">Clear all</string>
+    <string name="home_remove_filter_cd">Remove filter</string>
+
+    <plurals name="home_note_count">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="home_result_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+
+    <string name="home_no_results_title">No matching notes</string>
+    <string name="home_no_results_body_named">Nothing in %1$s matches your search or filters. Try another word or clear the filters.</string>
+    <string name="home_no_results_body">Try another word, change a filter, or clear the search.</string>
+    <string name="home_no_notes_in">No notes in %1$s</string>
+    <string name="home_assign_notes_body">Assign notes to this %1$s to see them here.</string>
+    <string name="home_no_favorites_title">No favorite notes</string>
+    <string name="home_no_favorites_body">Mark a note as a favorite to find it here.</string>
+    <string name="home_no_archived_title">No archived notes</string>
+    <string name="home_no_archived_body">Archived notes stay out of the way until you need them.</string>
+    <string name="home_trash_empty_title">Trash is empty</string>
+    <string name="home_trash_empty_body">Deleted notes will appear here.</string>
+    <string name="home_blank_page_title">A blank page awaits</string>
+    <string name="home_blank_page_body">Capture a thought, a list, or a plan. Everything stays on this device.</string>
+    <string name="home_clear_search_filters">Clear search &amp; filters</string>
+    <string name="home_create_note">Create a note</string>
+    <string name="home_gathering">Gathering your notes…</string>
+
+    <string name="home_stored_on_device">Stored on this device</string>
+    <string name="home_no_cloud_tagline">No cloud. No tracking. Just your notes.</string>
+    <string name="home_drawer_library">Library</string>
+    <string name="home_drawer_productivity">Productivity</string>
+    <string name="home_drawer_folders">Folders</string>
+    <string name="home_drawer_tags">Tags</string>
+    <string name="home_drawer_backup">Backup &amp; Restore</string>
+    <string name="home_drawer_manage_org">Manage folders &amp; tags</string>
+    <string name="home_drawer_settings">Settings</string>
+    <string name="home_no_folders">No folders yet</string>
+    <string name="home_no_tags">No tags yet</string>
+
+    <string name="home_delete_permanently_title">Delete permanently?</string>
+    <string name="home_delete_permanently_body">This note will be removed forever.</string>
+    <string name="home_delete_named_body">“%1$s” will be removed forever.</string>
+    <string name="home_delete_forever">Delete forever</string>
+    <string name="home_empty_trash_title">Empty trash?</string>
+    <string name="home_empty_trash_body">All notes in Trash will be removed forever.</string>
+    <string name="home_empty_trash_action">Empty trash</string>
+
+    <string name="home_organize_title">Organize notes</string>
+    <string name="home_section_folders">FOLDERS</string>
+    <string name="home_new_folder">New folder</string>
+    <string name="home_no_folders_period">No folders yet.</string>
+    <string name="home_section_tags">TAGS</string>
+    <string name="home_new_tag">New tag</string>
+    <string name="home_no_tags_period">No tags yet.</string>
+    <string name="home_rename_folder">Rename folder</string>
+    <string name="home_rename_tag">Rename tag</string>
+    <string name="home_delete_folder_title">Delete folder?</string>
+    <string name="home_delete_folder_body">“%1$s” will be removed. Its notes are kept and become unfiled.</string>
+    <string name="home_delete_folder_action">Delete folder</string>
+    <string name="home_delete_tag_title">Delete tag?</string>
+    <string name="home_delete_tag_body">“%1$s” will be removed from every note. The notes are kept.</string>
+    <string name="home_delete_tag_action">Delete tag</string>
+    <string name="home_rename_item_cd">Rename %1$s</string>
+    <string name="home_delete_item_cd">Delete %1$s</string>
+
+    <string name="home_pinned_cd">Pinned</string>
+    <string name="home_favorite_cd">Favorite</string>
+    <string name="home_archived_cd">Archived</string>
+    <string name="home_overdue_reminder_cd">Overdue reminder</string>
+    <string name="home_reminder_set_cd">Reminder set</string>
+    <string name="home_note_options_cd">Note options</string>
+    <string name="home_restore">Restore</string>
+    <string name="home_delete_permanently">Delete permanently</string>
+    <string name="home_unpin">Unpin</string>
+    <string name="home_pin">Pin</string>
+    <string name="home_remove_favorite">Remove favorite</string>
+    <string name="home_favorite">Favorite</string>
+    <string name="home_unarchive">Unarchive</string>
+    <string name="home_archive">Archive</string>
+    <string name="home_move_to_trash">Move to trash</string>
+
+    <!-- Filter sheet -->
+    <string name="filter_title">Refine your view</string>
+    <string name="filter_subtitle">Filters update your notes instantly.</string>
+    <string name="filter_section">Section</string>
+    <string name="filter_sort">Sort order</string>
+    <string name="filter_quick">Quick filters</string>
+    <string name="filter_favorites_only">Favorites only</string>
+    <string name="filter_pinned_only">Pinned only</string>
+    <string name="filter_with_attachments">With attachments</string>
+    <string name="filter_with_reminders">With reminders</string>
+    <string name="filter_folder">Folder</string>
+    <string name="filter_all_folders">All folders</string>
+    <string name="filter_tags">Tags</string>
+    <string name="filter_dates">Dates</string>
+    <string name="filter_created">Created</string>
+    <string name="filter_modified">Modified</string>
+    <string name="filter_footer">Filters apply to the current section only and never leave your device.</string>
+    <string name="filter_any_time">Any time</string>
+    <string name="filter_from">From %1$s</string>
+    <string name="filter_until">Until %1$s</string>
+
+    <!-- Sort order -->
+    <string name="sort_recently_modified">Recently modified</string>
+    <string name="sort_recently_created">Recently created</string>
+    <string name="sort_title_ascending">Title (A–Z)</string>
+    <string name="sort_title_descending">Title (Z–A)</string>
+    <string name="sort_oldest_modified">Oldest modified</string>
+    <string name="sort_oldest_created">Oldest created</string>
+    <string name="sort_pinned_first">Pinned first</string>
+    <string name="sort_reminders_first">Reminders first</string>
+
+    <!-- Editor -->
+    <string name="editor_new_note">New note</string>
+    <string name="editor_edit_note">Edit note</string>
+    <string name="editor_attach_image_cd">Attach image</string>
+    <string name="editor_attach_pdf_cd">Attach PDF</string>
+    <string name="editor_set_reminder_cd">Set reminder</string>
+    <string name="editor_save_cd">Save note</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_body">Your edits will be lost.</string>
+    <string name="editor_notification_denied">Notification permission denied. Reminders will still be saved.</string>
+    <string name="editor_title_hint">Title</string>
+    <string name="editor_folder_label">Folder</string>
+    <string name="editor_no_folder">No folder</string>
+    <string name="editor_tags_section">TAGS</string>
+    <string name="editor_tags_hint">Create tags from the home screen to organize notes.</string>
+    <plurals name="editor_attachments_section">
+        <item quantity="one">ATTACHMENTS (%d)</item>
+        <item quantity="other">ATTACHMENTS (%d)</item>
+    </plurals>
+    <string name="editor_attachment_not_found">Attachment file not found.</string>
+    <string name="editor_no_pdf_app">No app found to open PDF files. Please install a PDF viewer.</string>
+    <string name="editor_bold">Bold</string>
+    <string name="editor_italic">Italic</string>
+    <string name="editor_underline">Underline</string>
+    <string name="editor_bullet_list">Bullet list</string>
+    <string name="editor_numbered_list">Numbered list</string>
+    <string name="editor_checklist">Checklist</string>
+    <string name="editor_start_writing">Start writing…</string>
+    <string name="editor_inline_images">INLINE IMAGES</string>
+    <string name="editor_missing_inline_cd">Missing inline image</string>
+    <string name="editor_missing">Missing: %1$s</string>
+    <string name="editor_checklists">CHECKLISTS</string>
+    <string name="editor_delete_attachment_title">Delete attachment?</string>
+    <string name="editor_delete_attachment_body">The file “%1$s” will be permanently removed.</string>
+    <string name="editor_missing_file">Missing file</string>
+    <string name="editor_insert_inline_cd">Insert inline</string>
+    <string name="editor_delete_attachment_cd">Delete attachment</string>
+    <string name="editor_image_load_failed">Unable to load image</string>
+    <string name="editor_close_viewer_cd">Close viewer</string>
+    <string name="editor_previous_image_cd">Previous image</string>
+    <string name="editor_next_image_cd">Next image</string>
+    <string name="editor_missing_note_title">This note no longer exists</string>
+    <string name="editor_missing_note_body">It may have been permanently deleted from this device.</string>
+    <string name="editor_go_back">Go back</string>
+    <string name="editor_past_reminder">Cannot schedule reminder in the past</string>
+    <string name="editor_reminder_label">REMINDER</string>
+    <string name="editor_remove_reminder_cd">Remove reminder</string>
+    <string name="editor_error_empty">A note needs a title or some content.</string>
+    <string name="editor_error_missing">This note no longer exists.</string>
+    <string name="editor_error_save">Unable to save this note.</string>
+
+    <!-- Calendar -->
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_subtitle">Your month at a glance</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_prev_month_cd">Previous month</string>
+    <string name="calendar_next_month_cd">Next month</string>
+    <plurals name="calendar_month_notes">
+        <item quantity="one">%d note this month</item>
+        <item quantity="other">%d notes this month</item>
+    </plurals>
+    <plurals name="calendar_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="calendar_clear_day_title">A clear day</string>
+    <string name="calendar_clear_day_body">No notes or reminders for this date. Enjoy the breathing room.</string>
+    <string name="calendar_scheduled_reminders">SCHEDULED REMINDERS</string>
+    <string name="calendar_notes_activity">NOTES ACTIVITY</string>
+    <string name="calendar_due_at">Due at %1$s</string>
+    <string name="calendar_was_due_at">Was due at %1$s</string>
+    <string name="calendar_day_notes_cd">, has notes</string>
+    <string name="calendar_day_reminders_cd">, has reminders</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Dashboard</string>
+    <string name="dashboard_subtitle">A quieter view of your progress</string>
+    <string name="dashboard_active_notes">Active notes</string>
+    <string name="dashboard_created_today">Created today</string>
+    <string name="dashboard_this_week">This week</string>
+    <string name="dashboard_favorites">Favorites</string>
+    <string name="dashboard_archived">Archived</string>
+    <string name="dashboard_reminders">Reminders</string>
+    <string name="dashboard_overdue_reminders">Overdue reminders</string>
+    <string name="dashboard_upcoming">UPCOMING REMINDERS</string>
+    <string name="dashboard_nothing_scheduled">Nothing scheduled</string>
+    <string name="dashboard_add_reminder_hint">Add a reminder from any note to see it here.</string>
+    <string name="dashboard_creation_rhythm">Creation rhythm</string>
+    <string name="dashboard_last_7_days">Last 7 days</string>
+    <plurals name="dashboard_note_count">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+
+    <!-- Backup -->
+    <string name="backup_title">Backup &amp; Restore</string>
+    <string name="backup_subtitle">Your library stays yours</string>
+    <string name="backup_hero_title">A backup you can hold</string>
+    <string name="backup_hero_body">Export a single ZIP with every note, folder, tag, image and PDF. Keep it wherever you trust.</string>
+    <string name="backup_pill_offline">Offline</string>
+    <string name="backup_pill_accounts">No accounts</string>
+    <string name="backup_pill_user_initiated">User-initiated</string>
+    <string name="backup_export_title">Export a backup</string>
+    <string name="backup_export_body">Create a complete local archive of your notes and attachments.</string>
+    <string name="backup_export_action">Create backup file</string>
+    <string name="backup_restore_title">Restore a backup</string>
+    <string name="backup_restore_body">Choose a previously exported ZIP. You decide whether to merge or replace.</string>
+    <string name="backup_restore_action">Choose a backup file</string>
+    <string name="backup_privacy_note">Files move only through the system file picker. Notey never uploads anything.</string>
+    <string name="backup_working">Working on your backup…</string>
+    <string name="backup_restore_dialog_title">Restore this backup?</string>
+    <string name="backup_created_on">Created on %1$s</string>
+    <string name="backup_stat_notes">Notes</string>
+    <string name="backup_stat_folders">Folders</string>
+    <string name="backup_stat_tags">Tags</string>
+    <string name="backup_stat_attachments">Attachments</string>
+    <string name="backup_strategy_body">Merge adds this backup to your library. Replace removes what is here first.</string>
+    <string name="backup_replace_title">Replace everything?</string>
+    <string name="backup_replace_body">This overwrites all existing notes, folders, tags, and attachments in Notey with the backup contents. Local data not in the backup will be lost. This cannot be undone.</string>
+    <string name="backup_replace_action">Replace everything</string>
+    <string name="backup_export_success">Backup exported: %1$d notes, %2$d folders, %3$d tags, %4$d attachments.</string>
+    <string name="backup_restore_success">Backup restored: %1$d notes.</string>
+    <string name="backup_export_failed">Export failed: %1$s</string>
+    <string name="backup_invalid">Invalid or corrupted backup file: %1$s</string>
+    <string name="backup_restore_failed">Restore failed: %1$s</string>
+    <string name="backup_unknown_error">Unknown error</string>
+
+    <!-- Notifications -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_subtitle">Gentle reminders, on your terms</string>
+    <string name="notifications_status_title">Notification access</string>
+    <string name="notifications_status_enabled">Notifications are enabled</string>
+    <string name="notifications_status_disabled">Notifications are turned off</string>
+    <string name="notifications_status_not_required">Not required on this Android version</string>
+    <string name="notifications_permission_title">Permission</string>
+    <string name="notifications_permission_explained">Notey asks for notification permission only when you set a reminder. You can change this at any time in Android settings.</string>
+    <string name="notifications_behavior_title">How notifications work</string>
+    <string name="notifications_behavior_body">Reminders are scheduled locally with Android WorkManager and shown at the time you choose. Nothing is sent over the internet, and no account is needed.</string>
+    <string name="notifications_reminders_title">Managing reminders</string>
+    <string name="notifications_reminders_body">Open a note and tap the alarm icon to add, change, or remove its reminder. Each note keeps its own reminder.</string>
+    <string name="notifications_open_settings">Open notification settings</string>
+    <string name="notifications_manage_permission">Manage permission</string>
+    <string name="notifications_permission_hint">If notifications are off, reminders are still saved, but Android will not display them.</string>
+    <string name="notifications_channel_name">Reminders</string>
+    <string name="notifications_channel_description">Notifications for scheduled note reminders</string>
+    <string name="notifications_fallback_title">Note Reminder</string>
+    <string name="notifications_fallback_body">You have a reminder for this note.</string>
+
+    <!-- Permissions -->
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_subtitle">Only what Notey actually needs</string>
+    <string name="permissions_intro">Notey works entirely on your device. It declares a single permission, and only for reminders.</string>
+    <string name="permissions_notifications_title">Notifications</string>
+    <string name="permissions_notifications_why">Used to show the reminders you schedule for your notes. Without it, reminders are still saved but cannot be displayed.</string>
+    <string name="permissions_notifications_version_note">On Android 12 and lower this permission is granted automatically. You can still turn notifications off in system settings.</string>
+    <string name="permissions_status_granted">Granted</string>
+    <string name="permissions_status_denied">Not granted</string>
+    <string name="permissions_status_not_required">Not required</string>
+    <string name="permissions_request_action">Allow notifications</string>
+    <string name="permissions_open_settings_action">Open app settings</string>
+    <string name="permissions_refresh_hint">Status refreshes automatically when you return from Android settings.</string>
+    <string name="permissions_no_other_title">No other permissions</string>
+    <string name="permissions_no_other_body">Notey does not request camera, microphone, location, contacts, or broad storage access. Images and PDFs are chosen through the system picker, so Notey only receives the files you pick.</string>
+    <string name="permissions_open_failed">Unable to open Android settings on this device.</string>
+
+    <!-- Settings hub -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Make Notey yours</string>
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_appearance_body">Theme and language</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_value">%1$s</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light_desc">Warm paper</string>
+    <string name="theme_dark_desc">Evergreen ink</string>
+    <string name="theme_system_desc">Follow device</string>
+    <string name="language_title">Choose language</string>
+    <string name="language_message">The interface changes immediately. Your notes are never modified.</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="language_french">Français</string>
+    <string name="language_russian">Русский</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_body">Permission, reminders, and system settings</string>
+    <string name="settings_privacy_title">Privacy Policy</string>
+    <string name="settings_privacy_body">What stays on your device</string>
+    <string name="settings_permissions_title">Permissions</string>
+    <string name="settings_privacy_section_title">Privacy &amp; Security</string>
+    <string name="settings_permissions_body">Review and manage access</string>
+    <string name="settings_about_title">About Notey</string>
+    <string name="settings_about_body">Version, design, and credits</string>
+    <string name="settings_footer">Local-first · Offline by design</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_subtitle">A calm place for your notes</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_description">Notey is a quiet, offline notebook for thoughts, lists, and plans. Everything you write stays on your device — no account, no cloud, no noise.</string>
+    <string name="about_credit">Developed by Tech Vision DZ</string>
+    <string name="about_local_title">Local by design</string>
+    <string name="about_local_body">Notes, folders, tags, attachments, and reminders are stored in a private database on this device. Notey never creates an account or uploads your content.</string>
+    <string name="about_offline_title">Fully offline</string>
+    <string name="about_offline_body">The app has no internet permission and makes no network requests. Backups leave the app only when you export them through the system file picker.</string>
+    <string name="about_thanks_title">Thank you</string>
+    <string name="about_thanks_body">Notey is made for people who want their notes to feel like paper: warm, personal, and completely theirs.</string>
+
+    <!-- Privacy policy -->
+    <string name="privacy_title">Privacy Policy</string>
+    <string name="privacy_subtitle">Plain language, because privacy should be simple</string>
+    <string name="privacy_intro">This policy describes exactly how Notey handles your information. It reflects the app as implemented: no account, no backend, and no network access.</string>
+    <string name="privacy_local_title">Your notes stay on your device</string>
+    <string name="privacy_local_body">Notes, folders, tags, attachments, and reminder times are stored in a private local database and app-managed files. They are not uploaded anywhere.</string>
+    <string name="privacy_accounts_title">No accounts</string>
+    <string name="privacy_accounts_body">Notey has no sign-up, login, user profile, or identity system. You can use every feature without providing an email address or any personal details.</string>
+    <string name="privacy_cloud_title">No cloud or backend</string>
+    <string name="privacy_cloud_body">There is no remote server, cloud sync, or third-party storage. Notey does not include the internet permission, so it cannot send your content off the device.</string>
+    <string name="privacy_analytics_title">No analytics or tracking</string>
+    <string name="privacy_analytics_body">Notey contains no analytics SDKs, crash reporting services, advertising identifiers, or behavioural tracking. The app does not profile you.</string>
+    <string name="privacy_ads_title">No advertising</string>
+    <string name="privacy_ads_body">There are no ads, sponsored content, or advertising partners in Notey.</string>
+    <string name="privacy_permissions_title">Permissions</string>
+    <string name="privacy_permissions_body">Notey declares only the notification permission, used to display the reminders you schedule. It does not request camera, microphone, location, contacts, or broad storage access. Images and PDFs are selected through the system picker.</string>
+    <string name="privacy_backup_title">Backups are yours to control</string>
+    <string name="privacy_backup_body">Export and restore are always started by you through the system file picker. A backup file is created wherever you choose, and Notey receives only the files you explicitly select.</string>
+    <string name="privacy_control_title">Your control</string>
+    <string name="privacy_control_body">You can edit or delete any note at any time, empty the trash, remove attachments, and uninstall the app to remove its local data. Because there is no account or server copy, deleting local data is permanent unless you keep your own backup.</string>
+    <string name="privacy_footer">Notey is designed to collect nothing. If this ever changes, this policy will be updated with the app.</string>
 </resources>

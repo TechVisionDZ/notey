@@ -11,7 +11,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.util.Calendar
-import java.time.format.DateTimeFormatter
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -101,8 +100,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -117,9 +119,12 @@ import com.techvisiondz.notey.domain.model.Attachment
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.richtext.BlockType
 import com.techvisiondz.notey.domain.richtext.RichText
+import com.techvisiondz.notey.R
 import com.techvisiondz.notey.ui.components.NoteyEmptyState
 import com.techvisiondz.notey.ui.components.SectionLabel
 import com.techvisiondz.notey.ui.components.TonalIcon
+import com.techvisiondz.notey.ui.localizedDateTimeFormatter
+import com.techvisiondz.notey.ui.localizedUserMessage
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -137,6 +142,10 @@ fun NoteEditorScreen(
     var attachmentToDelete by remember { mutableStateOf<Attachment?>(null) }
     var viewingImageIndex by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
+    val notificationDeniedMessage = stringResource(R.string.editor_notification_denied)
+    val attachmentNotFoundMessage = stringResource(R.string.editor_attachment_not_found)
+    val noPdfAppMessage = stringResource(R.string.editor_no_pdf_app)
+    val localizedError = uiState.errorMessage?.let { localizedUserMessage(it) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
@@ -160,7 +169,7 @@ fun NoteEditorScreen(
             }
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar("Notification permission denied. Reminders will still be saved.")
+                snackbarHostState.showSnackbar(notificationDeniedMessage)
             }
         }
     }
@@ -180,8 +189,8 @@ fun NoteEditorScreen(
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
-        val message = uiState.errorMessage ?: return@LaunchedEffect
+    LaunchedEffect(localizedError) {
+        val message = localizedError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(
             message = message,
             withDismissAction = true,
@@ -203,7 +212,11 @@ fun NoteEditorScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (uiState.noteId == null) "New note" else "Edit note",
+                        text = if (uiState.noteId == null) {
+                            stringResource(R.string.editor_new_note)
+                        } else {
+                            stringResource(R.string.editor_edit_note)
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -215,7 +228,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.action_back)
                         )
                     }
                 },
@@ -230,7 +243,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Image,
-                            contentDescription = "Attach image",
+                            contentDescription = stringResource(R.string.editor_attach_image_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -240,7 +253,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PictureAsPdf,
-                            contentDescription = "Attach PDF",
+                            contentDescription = stringResource(R.string.editor_attach_pdf_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -270,7 +283,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Alarm,
-                            contentDescription = "Set reminder",
+                            contentDescription = stringResource(R.string.editor_set_reminder_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -296,7 +309,7 @@ fun NoteEditorScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Save note"
+                                contentDescription = stringResource(R.string.editor_save_cd)
                             )
                         }
                     }
@@ -345,7 +358,7 @@ fun NoteEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = {
                         Text(
-                            text = "Title",
+                            text = stringResource(R.string.editor_title_hint),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                         )
@@ -390,7 +403,7 @@ fun NoteEditorScreen(
                                 iconSize = 16.dp
                             )
                             Text(
-                                text = "Folder",
+                                text = stringResource(R.string.editor_folder_label),
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f)
                             )
@@ -401,7 +414,7 @@ fun NoteEditorScreen(
                                     shape = CircleShape
                                 ) {
                                     Text(
-                                        text = uiState.folderName ?: "No folder",
+                                        text = uiState.folderName ?: stringResource(R.string.editor_no_folder),
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 }
@@ -410,7 +423,7 @@ fun NoteEditorScreen(
                                     onDismissRequest = { folderMenuExpanded = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("No folder") },
+                                        text = { Text(stringResource(R.string.editor_no_folder)) },
                                         onClick = {
                                             folderMenuExpanded = false
                                             viewModel.onFolderSelected(null)
@@ -431,10 +444,10 @@ fun NoteEditorScreen(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
-                        SectionLabel(text = "TAGS")
+                        SectionLabel(text = stringResource(R.string.editor_tags_section))
                         if (uiState.tags.isEmpty()) {
                             Text(
-                                text = "Create tags from the home screen to organize notes.",
+                                text = stringResource(R.string.editor_tags_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -465,7 +478,13 @@ fun NoteEditorScreen(
                 }
 
                 if (uiState.attachments.isNotEmpty()) {
-                    SectionLabel(text = "ATTACHMENTS (${uiState.attachments.size})")
+                    SectionLabel(
+                        text = pluralStringResource(
+                            R.plurals.editor_attachments_section,
+                            uiState.attachments.size,
+                            uiState.attachments.size
+                        )
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -487,7 +506,7 @@ fun NoteEditorScreen(
                                         val file = File(attachment.uri)
                                         if (!file.exists()) {
                                             scope.launch {
-                                                snackbarHostState.showSnackbar("Attachment file not found.")
+                                                snackbarHostState.showSnackbar(attachmentNotFoundMessage)
                                             }
                                         } else {
                                             runCatching {
@@ -504,7 +523,7 @@ fun NoteEditorScreen(
                                             }.onFailure {
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
-                                                        "No app found to open PDF files. Please install a PDF viewer."
+                                                        noPdfAppMessage
                                                     )
                                                 }
                                             }
@@ -532,21 +551,21 @@ fun NoteEditorScreen(
                         IconButton(onClick = viewModel::toggleBold, enabled = !uiState.isSaving) {
                             Icon(
                                 Icons.Default.FormatBold,
-                                contentDescription = "Bold",
+                                contentDescription = stringResource(R.string.editor_bold),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = viewModel::toggleItalic, enabled = !uiState.isSaving) {
                             Icon(
                                 Icons.Default.FormatItalic,
-                                contentDescription = "Italic",
+                                contentDescription = stringResource(R.string.editor_italic),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = viewModel::toggleUnderline, enabled = !uiState.isSaving) {
                             Icon(
                                 Icons.Default.FormatUnderlined,
-                                contentDescription = "Underline",
+                                contentDescription = stringResource(R.string.editor_underline),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -559,21 +578,21 @@ fun NoteEditorScreen(
                         IconButton(onClick = viewModel::toggleBulletList, enabled = !uiState.isSaving) {
                             Icon(
                                 Icons.AutoMirrored.Filled.FormatListBulleted,
-                                contentDescription = "Bullet list",
+                                contentDescription = stringResource(R.string.editor_bullet_list),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = viewModel::toggleNumberedList, enabled = !uiState.isSaving) {
                             Icon(
                                 Icons.Default.FormatListNumbered,
-                                contentDescription = "Numbered list",
+                                contentDescription = stringResource(R.string.editor_numbered_list),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = viewModel::toggleChecklist, enabled = !uiState.isSaving) {
                             Icon(
                                 Icons.Default.TaskAlt,
-                                contentDescription = "Checklist",
+                                contentDescription = stringResource(R.string.editor_checklist),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -601,7 +620,7 @@ fun NoteEditorScreen(
                         .weight(1f),
                     placeholder = {
                         Text(
-                            text = "Start writing…",
+                            text = stringResource(R.string.editor_start_writing),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -625,7 +644,7 @@ fun NoteEditorScreen(
                 }
                 if (inlineImages.isNotEmpty()) {
                     SectionLabel(
-                        text = "INLINE IMAGES",
+                        text = stringResource(R.string.editor_inline_images),
                         color = MaterialTheme.colorScheme.primary
                     )
                     Row(
@@ -693,12 +712,12 @@ fun NoteEditorScreen(
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Default.BrokenImage,
-                                                contentDescription = "Missing inline image",
+                                                contentDescription = stringResource(R.string.editor_missing_inline_cd),
                                                 modifier = Modifier.size(32.dp),
                                                 tint = MaterialTheme.colorScheme.error
                                             )
                                             Text(
-                                                text = "Missing: ${ref.altText}",
+                                                text = stringResource(R.string.editor_missing, ref.altText),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.error,
                                                 maxLines = 1,
@@ -715,7 +734,7 @@ fun NoteEditorScreen(
                 val blocks = remember(uiState.content) { RichText.parseBlocks(uiState.content) }
                 if (blocks.any { it.type == BlockType.CHECKLIST }) {
                     SectionLabel(
-                        text = "CHECKLISTS",
+                        text = stringResource(R.string.editor_checklists),
                         color = MaterialTheme.colorScheme.primary
                     )
                     Column(
@@ -782,8 +801,15 @@ fun NoteEditorScreen(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete attachment?") },
-            text = { Text("The file \"${attachmentToDelete?.name}\" will be permanently removed.") },
+            title = { Text(stringResource(R.string.editor_delete_attachment_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.editor_delete_attachment_body,
+                        attachmentToDelete?.name.orEmpty()
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -794,12 +820,12 @@ fun NoteEditorScreen(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { attachmentToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -815,8 +841,8 @@ fun NoteEditorScreen(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Discard changes?") },
-            text = { Text("Your edits will be lost.") },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -827,12 +853,12 @@ fun NoteEditorScreen(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Discard")
+                    Text(stringResource(R.string.action_discard))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep editing")
+                    Text(stringResource(R.string.action_keep_editing))
                 }
             }
         )
@@ -875,7 +901,7 @@ private fun AttachmentCard(
                     when {
                         !fileExists -> Icon(
                             imageVector = Icons.Default.BrokenImage,
-                            contentDescription = "Missing file",
+                            contentDescription = stringResource(R.string.editor_missing_file),
                             modifier = Modifier.size(28.dp),
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -916,7 +942,7 @@ private fun AttachmentCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (fileExists) formatFileSize(attachment.sizeBytes) else "Missing",
+                        text = if (fileExists) formatFileSize(attachment.sizeBytes) else stringResource(R.string.common_missing),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (fileExists) {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -936,14 +962,14 @@ private fun AttachmentCard(
                 if (onInsertInline != null && fileExists) {
                     AttachmentActionButton(
                         icon = Icons.Default.AddPhotoAlternate,
-                        contentDescription = "Insert inline",
+                        contentDescription = stringResource(R.string.editor_insert_inline_cd),
                         tint = MaterialTheme.colorScheme.primary,
                         onClick = onInsertInline
                     )
                 }
                 AttachmentActionButton(
                     icon = Icons.Default.Delete,
-                    contentDescription = "Delete attachment",
+                    contentDescription = stringResource(R.string.editor_delete_attachment_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = onDelete
                 )
@@ -1051,12 +1077,12 @@ private fun FullScreenImageViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.BrokenImage,
-                                contentDescription = "Missing file",
+                                contentDescription = stringResource(R.string.editor_missing_file),
                                 modifier = Modifier.size(64.dp),
                                 tint = Color.White
                             )
                             Text(
-                                text = "Unable to load image",
+                                text = stringResource(R.string.editor_image_load_failed),
                                 color = Color.White,
                                 style = MaterialTheme.typography.bodyLarge
                             )
@@ -1075,7 +1101,7 @@ private fun FullScreenImageViewer(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close viewer",
+                            contentDescription = stringResource(R.string.editor_close_viewer_cd),
                             tint = Color.White
                         )
                     }
@@ -1101,7 +1127,7 @@ private fun FullScreenImageViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Previous image",
+                                contentDescription = stringResource(R.string.editor_previous_image_cd),
                                 tint = Color.White,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -1120,7 +1146,7 @@ private fun FullScreenImageViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Next image",
+                                contentDescription = stringResource(R.string.editor_next_image_cd),
                                 tint = Color.White,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -1143,9 +1169,9 @@ private fun MissingNote(
     ) {
         NoteyEmptyState(
             icon = Icons.AutoMirrored.Filled.Notes,
-            title = "This note no longer exists",
-            body = "It may have been permanently deleted from this device.",
-            actionLabel = "Go back",
+            title = stringResource(R.string.editor_missing_note_title),
+            body = stringResource(R.string.editor_missing_note_body),
+            actionLabel = stringResource(R.string.editor_go_back),
             onAction = onClose
         )
     }
@@ -1205,7 +1231,7 @@ private fun showDateTimePicker(
                     }
                     val triggerAt = selectedCalendar.timeInMillis
                     if (triggerAt <= System.currentTimeMillis()) {
-                        Toast.makeText(context, "Cannot schedule reminder in the past", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.editor_past_reminder), Toast.LENGTH_SHORT).show()
                     } else {
                         onSelected(triggerAt)
                     }
@@ -1226,7 +1252,8 @@ private fun ReminderBanner(
     timestamp: Long,
     onClear: () -> Unit
 ) {
-    val formatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy 'at' h:mm a", Locale.getDefault()) }
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { localizedDateTimeFormatter("MMMdyyyyHm", locale) }
     val timeText = remember(timestamp) {
         Instant.ofEpochMilli(timestamp)
             .atZone(ZoneId.systemDefault())
@@ -1257,7 +1284,7 @@ private fun ReminderBanner(
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 SectionLabel(
-                    text = "REMINDER",
+                    text = stringResource(R.string.editor_reminder_label),
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f)
                 )
                 Text(
@@ -1273,7 +1300,7 @@ private fun ReminderBanner(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Remove reminder",
+                    contentDescription = stringResource(R.string.editor_remove_reminder_cd),
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onTertiaryContainer
                 )

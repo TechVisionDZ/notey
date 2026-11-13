@@ -48,11 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techvisiondz.notey.domain.model.RestoreStrategy
 import com.techvisiondz.notey.ui.components.TonalIcon
+import com.techvisiondz.notey.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,16 +69,19 @@ fun BackupScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val successText = uiState.successMessage?.let { backupMessageText(it) }
+    val errorText = uiState.errorMessage?.let { backupMessageText(it) }
+
     LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
+        if (successText != null) {
+            snackbarHostState.showSnackbar(successText)
             viewModel.clearMessages()
         }
     }
 
     LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
+        if (errorText != null) {
+            snackbarHostState.showSnackbar(errorText)
             viewModel.clearMessages()
         }
     }
@@ -118,12 +123,12 @@ fun BackupScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         Text(
-                            text = "Backup & Restore",
+                            text = stringResource(R.string.backup_title),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Your library stays yours",
+                            text = stringResource(R.string.backup_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             letterSpacing = 0.8.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -134,7 +139,7 @@ fun BackupScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.action_back)
                         )
                     }
                 },
@@ -174,29 +179,29 @@ fun BackupScreen(
                             iconSize = 23.dp
                         )
                         Text(
-                            text = "A backup you can hold",
+                            text = stringResource(R.string.backup_hero_title),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "Export a single ZIP with every note, folder, tag, image and PDF. Keep it wherever you trust.",
+                            text = stringResource(R.string.backup_hero_body),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrivacyPill("Offline")
-                            PrivacyPill("No accounts")
-                            PrivacyPill("User-initiated")
+                            PrivacyPill(stringResource(R.string.backup_pill_offline))
+                            PrivacyPill(stringResource(R.string.backup_pill_accounts))
+                            PrivacyPill(stringResource(R.string.backup_pill_user_initiated))
                         }
                     }
                 }
 
                 BackupActionCard(
                     icon = Icons.Default.CloudUpload,
-                    title = "Export a backup",
-                    body = "Create a complete local archive of your notes and attachments.",
-                    buttonLabel = "Create backup file",
+                    title = stringResource(R.string.backup_export_title),
+                    body = stringResource(R.string.backup_export_body),
+                    buttonLabel = stringResource(R.string.backup_export_action),
                     primaryAction = true,
                     onAction = {
                         val defaultName = "notey_backup_${dateFormat.format(Date())}.zip"
@@ -206,9 +211,9 @@ fun BackupScreen(
 
                 BackupActionCard(
                     icon = Icons.Default.CloudDownload,
-                    title = "Restore a backup",
-                    body = "Choose a previously exported ZIP. You decide whether to merge or replace.",
-                    buttonLabel = "Choose a backup file",
+                    title = stringResource(R.string.backup_restore_title),
+                    body = stringResource(R.string.backup_restore_body),
+                    buttonLabel = stringResource(R.string.backup_restore_action),
                     primaryAction = false,
                     onAction = {
                         importLauncher.launch(
@@ -231,7 +236,7 @@ fun BackupScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Files move only through the system file picker. Notey never uploads anything.",
+                        text = stringResource(R.string.backup_privacy_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -264,7 +269,7 @@ fun BackupScreen(
                                     strokeWidth = 3.dp
                                 )
                                 Text(
-                                    text = "Working on your backup…",
+                                    text = stringResource(R.string.backup_working),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -292,11 +297,11 @@ fun BackupScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             },
-            title = { Text("Restore this backup?") },
+            title = { Text(stringResource(R.string.backup_restore_dialog_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Created on $formattedDate",
+                        text = stringResource(R.string.backup_created_on, formattedDate),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -309,14 +314,14 @@ fun BackupScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            BackupStatRow("Notes", manifest.noteCount)
-                            BackupStatRow("Folders", manifest.folderCount)
-                            BackupStatRow("Tags", manifest.tagCount)
-                            BackupStatRow("Attachments", manifest.attachmentCount)
+                            BackupStatRow(stringResource(R.string.backup_stat_notes), manifest.noteCount)
+                            BackupStatRow(stringResource(R.string.backup_stat_folders), manifest.folderCount)
+                            BackupStatRow(stringResource(R.string.backup_stat_tags), manifest.tagCount)
+                            BackupStatRow(stringResource(R.string.backup_stat_attachments), manifest.attachmentCount)
                         }
                     }
                     Text(
-                        text = "Merge adds this backup to your library. Replace removes what is here first.",
+                        text = stringResource(R.string.backup_strategy_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -335,7 +340,7 @@ fun BackupScreen(
                     },
                     shape = CircleShape
                 ) {
-                    Text("Merge")
+                    Text(stringResource(R.string.action_merge))
                 }
             },
             dismissButton = {
@@ -346,10 +351,10 @@ fun BackupScreen(
                             contentColor = MaterialTheme.colorScheme.error
                         )
                     ) {
-                        Text("Replace…")
+                        Text(stringResource(R.string.action_replace_ellipsis))
                     }
                     TextButton(onClick = { viewModel.dismissDialogs() }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             }
@@ -367,9 +372,9 @@ fun BackupScreen(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Replace everything?") },
+            title = { Text(stringResource(R.string.backup_replace_title)) },
             text = {
-                Text("This overwrites all existing notes, folders, tags, and attachments in Notey with the backup contents. Local data not in the backup will be lost. This cannot be undone.")
+                Text(stringResource(R.string.backup_replace_body))
             },
             confirmButton = {
                 Button(
@@ -388,16 +393,47 @@ fun BackupScreen(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text("Replace everything")
+                    Text(stringResource(R.string.backup_replace_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissDialogs() }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
     }
+}
+
+@Composable
+private fun backupMessageText(message: BackupMessage): String = when (message) {
+    is BackupMessage.ExportSuccess -> stringResource(
+        R.string.backup_export_success,
+        message.notes,
+        message.folders,
+        message.tags,
+        message.attachments
+    )
+
+    is BackupMessage.RestoreSuccess -> stringResource(
+        R.string.backup_restore_success,
+        message.notes
+    )
+
+    is BackupMessage.ExportFailed -> stringResource(
+        R.string.backup_export_failed,
+        message.detail ?: stringResource(R.string.backup_unknown_error)
+    )
+
+    is BackupMessage.InvalidBackup -> stringResource(
+        R.string.backup_invalid,
+        message.detail ?: stringResource(R.string.backup_unknown_error)
+    )
+
+    is BackupMessage.RestoreFailed -> stringResource(
+        R.string.backup_restore_failed,
+        message.detail ?: stringResource(R.string.backup_unknown_error)
+    )
 }
 
 @Composable

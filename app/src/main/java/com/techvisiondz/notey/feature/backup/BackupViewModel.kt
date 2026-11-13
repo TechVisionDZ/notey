@@ -21,9 +21,28 @@ data class BackupUiState(
     val pendingUri: Uri? = null,
     val showStrategyDialog: Boolean = false,
     val showReplaceConfirmDialog: Boolean = false,
-    val successMessage: String? = null,
-    val errorMessage: String? = null
+    val successMessage: BackupMessage? = null,
+    val errorMessage: BackupMessage? = null
 )
+
+/**
+ * UI-ready description of a backup outcome. The ViewModel deliberately does not
+ * format text: the screen turns these into localized strings, while the domain
+ * layer stays independent of Android resources.
+ */
+sealed interface BackupMessage {
+    data class ExportSuccess(
+        val notes: Int,
+        val folders: Int,
+        val tags: Int,
+        val attachments: Int
+    ) : BackupMessage
+
+    data class RestoreSuccess(val notes: Int) : BackupMessage
+    data class ExportFailed(val detail: String?) : BackupMessage
+    data class InvalidBackup(val detail: String?) : BackupMessage
+    data class RestoreFailed(val detail: String?) : BackupMessage
+}
 
 class BackupViewModel(
     private val backupUseCases: BackupUseCases
@@ -39,7 +58,12 @@ class BackupViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            successMessage = "Successfully exported backup (${manifest.noteCount} notes, ${manifest.folderCount} folders, ${manifest.tagCount} tags, ${manifest.attachmentCount} attachments)"
+                            successMessage = BackupMessage.ExportSuccess(
+                                notes = manifest.noteCount,
+                                folders = manifest.folderCount,
+                                tags = manifest.tagCount,
+                                attachments = manifest.attachmentCount
+                            )
                         )
                     }
                 }
@@ -47,7 +71,7 @@ class BackupViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Export failed: ${error.localizedMessage ?: "Unknown error"}"
+                            errorMessage = BackupMessage.ExportFailed(error.localizedMessage)
                         )
                     }
                 }
@@ -72,7 +96,7 @@ class BackupViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Invalid or corrupted backup file: ${error.localizedMessage ?: "Unknown error"}"
+                            errorMessage = BackupMessage.InvalidBackup(error.localizedMessage)
                         )
                     }
                 }
@@ -97,7 +121,7 @@ class BackupViewModel(
                             isLoading = false,
                             pendingManifest = null,
                             pendingUri = null,
-                            successMessage = "Successfully restored backup (${manifest.noteCount} notes restored via ${strategy.name.lowercase()})"
+                            successMessage = BackupMessage.RestoreSuccess(manifest.noteCount)
                         )
                     }
                 }
@@ -107,7 +131,7 @@ class BackupViewModel(
                             isLoading = false,
                             pendingManifest = null,
                             pendingUri = null,
-                            errorMessage = "Restore failed: ${error.localizedMessage ?: "Unknown error"}"
+                            errorMessage = BackupMessage.RestoreFailed(error.localizedMessage)
                         )
                     }
                 }

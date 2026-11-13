@@ -113,6 +113,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -131,10 +133,11 @@ import com.techvisiondz.notey.ui.components.NoteyEmptyState
 import com.techvisiondz.notey.ui.components.SectionLabel
 import com.techvisiondz.notey.ui.components.TonalIcon
 import com.techvisiondz.notey.ui.components.pressScale
+import com.techvisiondz.notey.R
+import com.techvisiondz.notey.ui.localizedDateTimeFormatter
+import com.techvisiondz.notey.ui.localizedUserMessage
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,7 +148,8 @@ fun HomeScreen(
     onOpenNote: (String) -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenDashboard: () -> Unit,
-    onOpenBackup: () -> Unit
+    onOpenBackup: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -160,11 +164,29 @@ fun HomeScreen(
 
     val closeDrawer = { scope.launch { drawerState.close() } }
 
+    val localizedTitle = when {
+        uiState.selectedFolderId != null -> uiState.destinationTitle
+        uiState.selectedTagId != null -> uiState.destinationTitle
+        uiState.currentFilter == NoteFilter.FAVORITES -> stringResource(R.string.common_favorites)
+        uiState.currentFilter == NoteFilter.ARCHIVED -> stringResource(R.string.common_archived)
+        uiState.currentFilter == NoteFilter.TRASH -> stringResource(R.string.common_trash)
+        else -> stringResource(R.string.common_all_notes)
+    }
+    val localizedSubtitle = when {
+        uiState.selectedFolderId != null -> stringResource(R.string.common_folder)
+        uiState.selectedTagId != null -> stringResource(R.string.common_tag)
+        else -> stringResource(R.string.home_local_notes)
+    }
+    val createNoteDescription = stringResource(R.string.home_create_note_cd)
+
+    val localizedError = uiState.errorMessage?.let { localizedUserMessage(it) }
+    val retryLabel = stringResource(R.string.action_retry)
+
     LaunchedEffect(uiState.errorMessage, uiState.canRetry) {
-        val message = uiState.errorMessage ?: return@LaunchedEffect
+        val message = localizedError ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
             message = message,
-            actionLabel = if (uiState.canRetry) "Retry" else null,
+            actionLabel = if (uiState.canRetry) retryLabel else null,
             withDismissAction = true,
             duration = SnackbarDuration.Long
         )
@@ -207,6 +229,10 @@ fun HomeScreen(
                 onOpenBackup = {
                     onOpenBackup()
                     closeDrawer()
+                },
+                onOpenSettings = {
+                    onOpenSettings()
+                    closeDrawer()
                 }
             )
         }
@@ -218,21 +244,21 @@ fun HomeScreen(
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(
                                 imageVector = Icons.Default.Menu,
-                                contentDescription = "Open navigation"
+                                contentDescription = stringResource(R.string.home_nav_open)
                             )
                         }
                     },
                     title = {
                         Column {
                             Text(
-                                text = uiState.destinationTitle,
+                                text = localizedTitle,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = uiState.destinationSubtitle,
+                                text = localizedSubtitle,
                                 style = MaterialTheme.typography.labelMedium,
                                 letterSpacing = 0.8.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -244,7 +270,7 @@ fun HomeScreen(
                             IconButton(onClick = viewModel::clearFilters) {
                                 Icon(
                                     imageVector = Icons.Default.FilterAltOff,
-                                    contentDescription = "Clear search and filters"
+                                    contentDescription = stringResource(R.string.home_clear_search_filters_cd)
                                 )
                             }
                         }
@@ -252,7 +278,7 @@ fun HomeScreen(
                             IconButton(onClick = { showEmptyTrashDialog = true }) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Empty trash"
+                                    contentDescription = stringResource(R.string.home_empty_trash_cd)
                                 )
                             }
                         }
@@ -267,7 +293,7 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = onCreateNote,
                     modifier = Modifier.semantics {
-                        contentDescription = "Create new note"
+                        contentDescription = createNoteDescription
                     },
                     icon = {
                         Icon(
@@ -277,7 +303,7 @@ fun HomeScreen(
                     },
                     text = {
                         Text(
-                            text = "New note",
+                            text = stringResource(R.string.home_new_note),
                             style = MaterialTheme.typography.labelLarge
                         )
                     },
@@ -309,7 +335,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                         placeholder = {
                             Text(
-                                text = "Search notes, folders, tags…",
+                                text = stringResource(R.string.home_search_placeholder),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         },
@@ -325,7 +351,7 @@ fun HomeScreen(
                                 IconButton(onClick = viewModel::clearSearch) {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
-                                        contentDescription = "Clear search",
+                                        contentDescription = stringResource(R.string.home_clear_search_cd),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -371,7 +397,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "Filter & Sort"
+                                contentDescription = stringResource(R.string.home_filter_sort_cd)
                             )
                         }
                     }
@@ -389,38 +415,40 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SectionLabel(text = "FILTERS")
+                        SectionLabel(text = stringResource(R.string.home_filters_label))
                         if (uiState.selectedFolderId != null) {
-                            val folderName = uiState.folders.firstOrNull { it.id == uiState.selectedFolderId }?.name ?: "Folder"
+                            val folderName = uiState.folders.firstOrNull { it.id == uiState.selectedFolderId }?.name
+                                ?: stringResource(R.string.common_folder)
                             ActiveFilterChip(
-                                text = "Folder: $folderName",
+                                text = stringResource(R.string.home_folder_filter, folderName),
                                 onClick = { viewModel.setFolderFilter(null) }
                             )
                         }
                         uiState.selectedTagIds.forEach { tagId ->
-                            val tagName = uiState.tags.firstOrNull { it.id == tagId }?.name ?: "Tag"
+                            val tagName = uiState.tags.firstOrNull { it.id == tagId }?.name
+                                ?: stringResource(R.string.common_tag)
                             ActiveFilterChip(
-                                text = "Tag: $tagName",
+                                text = stringResource(R.string.home_tag_filter, tagName),
                                 onClick = { viewModel.toggleTagFilter(tagId) }
                             )
                         }
                         if (uiState.onlyFavorites) {
                             ActiveFilterChip(
-                                text = "Favorites",
+                                text = stringResource(R.string.common_favorites),
                                 onClick = { viewModel.setOnlyFavorites(false) }
                             )
                         }
                         if (uiState.onlyPinned) {
                             ActiveFilterChip(
-                                text = "Pinned",
+                                text = stringResource(R.string.common_pinned),
                                 onClick = { viewModel.setOnlyPinned(false) }
                             )
                         }
                         if (uiState.hasAttachments) {
                             val attachmentLabel = when (uiState.attachmentType) {
-                                AttachmentType.IMAGE -> "Images"
-                                AttachmentType.PDF -> "PDFs"
-                                null -> "Attachments"
+                                AttachmentType.IMAGE -> stringResource(R.string.common_images)
+                                AttachmentType.PDF -> stringResource(R.string.common_pdfs)
+                                null -> stringResource(R.string.common_attachments)
                             }
                             ActiveFilterChip(
                                 text = attachmentLabel,
@@ -429,24 +457,33 @@ fun HomeScreen(
                         }
                         if (uiState.hasReminders) {
                             ActiveFilterChip(
-                                text = "Reminders",
+                                text = stringResource(R.string.common_reminders),
                                 onClick = { viewModel.setHasReminders(false) }
                             )
                         }
                         if (uiState.createdAfter != null || uiState.createdBefore != null) {
                             ActiveFilterChip(
-                                text = "Created: ${formatActiveDateRange(uiState.createdAfter, uiState.createdBefore)}",
+                                text = stringResource(
+                                    R.string.home_created_filter,
+                                    formatActiveDateRange(uiState.createdAfter, uiState.createdBefore)
+                                ),
                                 onClick = { viewModel.setCreatedDateRange(null, null) }
                             )
                         }
                         if (uiState.updatedAfter != null || uiState.updatedBefore != null) {
                             ActiveFilterChip(
-                                text = "Modified: ${formatActiveDateRange(uiState.updatedAfter, uiState.updatedBefore)}",
+                                text = stringResource(
+                                    R.string.home_modified_filter,
+                                    formatActiveDateRange(uiState.updatedAfter, uiState.updatedBefore)
+                                ),
                                 onClick = { viewModel.setUpdatedDateRange(null, null) }
                             )
                         }
                         TextButton(onClick = viewModel::clearAllAdvancedFilters) {
-                            Text("Clear all", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(R.string.home_clear_all_filters),
+                                style = MaterialTheme.typography.labelMedium
+                            )
                         }
                     }
                 }
@@ -458,12 +495,18 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = when {
-                            uiState.isLoading -> "Loading notes…"
-                            uiState.searchQuery.isNotBlank() || uiState.activeFilterCount > 0 -> {
-                                if (uiState.notes.size == 1) "1 result" else "${uiState.notes.size} results"
-                            }
-                            uiState.notes.size == 1 -> "1 note"
-                            else -> "${uiState.notes.size} notes"
+                            uiState.isLoading -> stringResource(R.string.home_loading_notes)
+                            uiState.searchQuery.isNotBlank() || uiState.activeFilterCount > 0 ->
+                                pluralStringResource(
+                                    R.plurals.home_result_count,
+                                    uiState.notes.size,
+                                    uiState.notes.size
+                                )
+                            else -> pluralStringResource(
+                                R.plurals.home_note_count,
+                                uiState.notes.size,
+                                uiState.notes.size
+                            )
                         },
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -558,13 +601,13 @@ fun HomeScreen(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete permanently?") },
+            title = { Text(stringResource(R.string.home_delete_permanently_title)) },
             text = {
                 Text(
                     if (title.isBlank()) {
-                        "This note will be removed forever."
+                        stringResource(R.string.home_delete_permanently_body)
                     } else {
-                        "\"$title\" will be removed forever."
+                        stringResource(R.string.home_delete_named_body, title)
                     }
                 )
             },
@@ -578,12 +621,12 @@ fun HomeScreen(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete forever")
+                    Text(stringResource(R.string.home_delete_forever))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingPermanentDeleteId = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -599,8 +642,8 @@ fun HomeScreen(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Empty trash?") },
-            text = { Text("All notes in Trash will be removed forever.") },
+            title = { Text(stringResource(R.string.home_empty_trash_title)) },
+            text = { Text(stringResource(R.string.home_empty_trash_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -611,12 +654,12 @@ fun HomeScreen(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Empty trash")
+                    Text(stringResource(R.string.home_empty_trash_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEmptyTrashDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -646,7 +689,8 @@ private fun HomeDrawer(
     onManageOrganization: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenDashboard: () -> Unit,
-    onOpenBackup: () -> Unit
+    onOpenBackup: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val isLibraryDestination = uiState.currentFilter != NoteFilter.ALL ||
         uiState.selectedFolderId != null ||
@@ -672,12 +716,12 @@ private fun HomeDrawer(
                 BrandMark(size = 46.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Notey",
+                        text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Local-first notes",
+                        text = stringResource(R.string.home_local_first_notes),
                         style = MaterialTheme.typography.labelMedium,
                         letterSpacing = 0.6.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -687,28 +731,28 @@ private fun HomeDrawer(
 
             Spacer(modifier = Modifier.size(8.dp))
 
-            DrawerSectionLabel(text = "Library")
+            DrawerSectionLabel(text = stringResource(R.string.home_drawer_library))
 
             DrawerDestination(
-                label = "All notes",
+                label = stringResource(R.string.common_all_notes),
                 icon = Icons.AutoMirrored.Filled.Notes,
                 selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.ALL,
                 onClick = { onSectionSelected(NoteFilter.ALL) }
             )
             DrawerDestination(
-                label = "Favorites",
+                label = stringResource(R.string.common_favorites),
                 icon = Icons.Default.FavoriteBorder,
                 selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.FAVORITES,
                 onClick = { onSectionSelected(NoteFilter.FAVORITES) }
             )
             DrawerDestination(
-                label = "Archived",
+                label = stringResource(R.string.common_archived),
                 icon = Icons.Default.Archive,
                 selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.ARCHIVED,
                 onClick = { onSectionSelected(NoteFilter.ARCHIVED) }
             )
             DrawerDestination(
-                label = "Trash",
+                label = stringResource(R.string.common_trash),
                 icon = Icons.Default.Delete,
                 selected = !isLibraryDestination && uiState.currentFilter == NoteFilter.TRASH,
                 onClick = { onSectionSelected(NoteFilter.TRASH) }
@@ -718,16 +762,16 @@ private fun HomeDrawer(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
-            DrawerSectionLabel(text = "Productivity")
+            DrawerSectionLabel(text = stringResource(R.string.home_drawer_productivity))
 
             DrawerDestination(
-                label = "Calendar",
+                label = stringResource(R.string.calendar_title),
                 icon = Icons.Default.CalendarMonth,
                 selected = false,
                 onClick = onOpenCalendar
             )
             DrawerDestination(
-                label = "Dashboard",
+                label = stringResource(R.string.dashboard_title),
                 icon = Icons.Default.Dashboard,
                 selected = false,
                 onClick = onOpenDashboard
@@ -738,11 +782,11 @@ private fun HomeDrawer(
             )
 
             DrawerSectionLabel(
-                text = "Folders",
+                text = stringResource(R.string.home_drawer_folders),
                 onAction = onManageOrganization
             )
             if (uiState.folders.isEmpty()) {
-                DrawerEmptyLabel("No folders yet")
+                DrawerEmptyLabel(stringResource(R.string.home_no_folders))
             } else {
                 uiState.folders.forEach { folder ->
                     DrawerDestination(
@@ -759,11 +803,11 @@ private fun HomeDrawer(
             )
 
             DrawerSectionLabel(
-                text = "Tags",
+                text = stringResource(R.string.home_drawer_tags),
                 onAction = onManageOrganization
             )
             if (uiState.tags.isEmpty()) {
-                DrawerEmptyLabel("No tags yet")
+                DrawerEmptyLabel(stringResource(R.string.home_no_tags))
             } else {
                 uiState.tags.forEach { tag ->
                     DrawerDestination(
@@ -780,17 +824,24 @@ private fun HomeDrawer(
             )
 
             DrawerDestination(
-                label = "Backup & Restore",
+                label = stringResource(R.string.home_drawer_backup),
                 icon = Icons.Default.Backup,
                 selected = false,
                 onClick = onOpenBackup
             )
 
             DrawerDestination(
-                label = "Manage folders & tags",
-                icon = Icons.Default.Settings,
+                label = stringResource(R.string.home_drawer_manage_org),
+                icon = Icons.Default.Edit,
                 selected = false,
                 onClick = onManageOrganization
+            )
+
+            DrawerDestination(
+                label = stringResource(R.string.home_drawer_settings),
+                icon = Icons.Default.Settings,
+                selected = false,
+                onClick = onOpenSettings
             )
 
             Surface(
@@ -814,12 +865,12 @@ private fun HomeDrawer(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Stored on this device",
+                            text = stringResource(R.string.home_stored_on_device),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = "No cloud. No tracking. Just your notes.",
+                            text = stringResource(R.string.home_no_cloud_tagline),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                         )
@@ -848,7 +899,7 @@ private fun DrawerSectionLabel(
                 onClick = onAction,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
-                Text("Manage", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.action_manage), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -914,7 +965,7 @@ private fun ActiveFilterChip(
         trailingIcon = {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Remove filter",
+                contentDescription = stringResource(R.string.home_remove_filter_cd),
                 modifier = Modifier.size(14.dp)
             )
         },
@@ -950,7 +1001,7 @@ private fun SortControl(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = sortOrder.label(),
+                text = sortOrder.localizedLabel(),
                 style = MaterialTheme.typography.labelMedium
             )
         }
@@ -960,7 +1011,7 @@ private fun SortControl(
         ) {
             NoteSortOrder.entries.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.label()) },
+                    text = { Text(option.localizedLabel()) },
                     onClick = {
                         expanded = false
                         onSortSelected(option)
@@ -969,7 +1020,7 @@ private fun SortControl(
                         if (option == sortOrder) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Selected",
+                                contentDescription = stringResource(R.string.common_selected),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         } else {
@@ -1012,7 +1063,7 @@ private fun OrganizationDialog(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
         },
-        title = { Text("Organize notes") },
+        title = { Text(stringResource(R.string.home_organize_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -1020,7 +1071,7 @@ private fun OrganizationDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionLabel(text = "FOLDERS")
+                SectionLabel(text = stringResource(R.string.home_section_folders))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1030,7 +1081,7 @@ private fun OrganizationDialog(
                         value = newFolderName,
                         onValueChange = { newFolderName = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("New folder") },
+                        placeholder = { Text(stringResource(R.string.home_new_folder)) },
                         leadingIcon = {
                             Icon(Icons.Default.Folder, contentDescription = null)
                         },
@@ -1043,12 +1094,12 @@ private fun OrganizationDialog(
                         },
                         enabled = newFolderName.isNotBlank()
                     ) {
-                        Text("Add")
+                        Text(stringResource(R.string.action_add))
                     }
                 }
                 if (folders.isEmpty()) {
                     Text(
-                        text = "No folders yet.",
+                        text = stringResource(R.string.home_no_folders_period),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1063,7 +1114,7 @@ private fun OrganizationDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                SectionLabel(text = "TAGS")
+                SectionLabel(text = stringResource(R.string.home_section_tags))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1073,7 +1124,7 @@ private fun OrganizationDialog(
                         value = newTagName,
                         onValueChange = { newTagName = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("New tag") },
+                        placeholder = { Text(stringResource(R.string.home_new_tag)) },
                         leadingIcon = {
                             Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null)
                         },
@@ -1086,12 +1137,12 @@ private fun OrganizationDialog(
                         },
                         enabled = newTagName.isNotBlank()
                     ) {
-                        Text("Add")
+                        Text(stringResource(R.string.action_add))
                     }
                 }
                 if (tags.isEmpty()) {
                     Text(
-                        text = "No tags yet.",
+                        text = stringResource(R.string.home_no_tags_period),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1107,16 +1158,16 @@ private fun OrganizationDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done")
+                Text(stringResource(R.string.action_done))
             }
         }
     )
 
     folderToRename?.let { folder ->
         NameDialog(
-            title = "Rename folder",
+            title = stringResource(R.string.home_rename_folder),
             initialValue = folder.name,
-            confirmLabel = "Rename",
+            confirmLabel = stringResource(R.string.action_rename),
             onConfirm = { name ->
                 onRenameFolder(folder.id, name)
                 folderToRename = null
@@ -1127,9 +1178,9 @@ private fun OrganizationDialog(
 
     tagToRename?.let { tag ->
         NameDialog(
-            title = "Rename tag",
+            title = stringResource(R.string.home_rename_tag),
             initialValue = tag.name,
-            confirmLabel = "Rename",
+            confirmLabel = stringResource(R.string.action_rename),
             onConfirm = { name ->
                 onRenameTag(tag.id, name)
                 tagToRename = null
@@ -1148,10 +1199,10 @@ private fun OrganizationDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete folder?") },
+            title = { Text(stringResource(R.string.home_delete_folder_title)) },
             text = {
                 Text(
-                    "\"${folder.name}\" will be removed. Its notes are kept and become unfiled."
+                    stringResource(R.string.home_delete_folder_body, folder.name)
                 )
             },
             confirmButton = {
@@ -1164,12 +1215,12 @@ private fun OrganizationDialog(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete folder")
+                    Text(stringResource(R.string.home_delete_folder_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { folderToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -1185,10 +1236,10 @@ private fun OrganizationDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete tag?") },
+            title = { Text(stringResource(R.string.home_delete_tag_title)) },
             text = {
                 Text(
-                    "\"${tag.name}\" will be removed from every note. The notes are kept."
+                    stringResource(R.string.home_delete_tag_body, tag.name)
                 )
             },
             confirmButton = {
@@ -1201,12 +1252,12 @@ private fun OrganizationDialog(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete tag")
+                    Text(stringResource(R.string.home_delete_tag_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { tagToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -1233,13 +1284,13 @@ private fun OrganizationRow(
         IconButton(onClick = onRename) {
             Icon(
                 imageVector = Icons.Default.Edit,
-                contentDescription = "Rename $name"
+                contentDescription = stringResource(R.string.home_rename_item_cd, name)
             )
         }
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = "Delete $name"
+                contentDescription = stringResource(R.string.home_delete_item_cd, name)
             )
         }
     }
@@ -1276,7 +1327,7 @@ private fun NameDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -1300,7 +1351,7 @@ private fun ColumnScope.LoadingState() {
                 strokeWidth = 3.dp
             )
             Text(
-                text = "Gathering your notes…",
+                text = stringResource(R.string.home_gathering),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1321,11 +1372,11 @@ private fun ColumnScope.EmptyState(
     val (icon, title, body) = when {
         isSearching || hasFilters -> Triple(
             Icons.Default.Search,
-            "No matching notes",
+            stringResource(R.string.home_no_results_title),
             if (destinationName != null) {
-                "Nothing in $destinationName matches your search or filters. Try another word or clear the filters."
+                stringResource(R.string.home_no_results_body_named, destinationName)
             } else {
-                "Try another word, change a filter, or clear the search."
+                stringResource(R.string.home_no_results_body)
             }
         )
 
@@ -1335,32 +1386,37 @@ private fun ColumnScope.EmptyState(
             } else {
                 Icons.Default.Folder
             },
-            "No notes in $destinationName",
-            "Assign notes to this ${destinationKind ?: "folder"} to see them here."
+            stringResource(R.string.home_no_notes_in, destinationName),
+            stringResource(
+                R.string.home_assign_notes_body,
+                stringResource(
+                    if (destinationKind == "tag") R.string.common_tag else R.string.common_folder
+                )
+            )
         )
 
         filter == NoteFilter.FAVORITES -> Triple(
             Icons.Default.FavoriteBorder,
-            "No favorite notes",
-            "Mark a note as a favorite to find it here."
+            stringResource(R.string.home_no_favorites_title),
+            stringResource(R.string.home_no_favorites_body)
         )
 
         filter == NoteFilter.ARCHIVED -> Triple(
             Icons.Default.Archive,
-            "No archived notes",
-            "Archived notes stay out of the way until you need them."
+            stringResource(R.string.home_no_archived_title),
+            stringResource(R.string.home_no_archived_body)
         )
 
         filter == NoteFilter.TRASH -> Triple(
             Icons.Default.Delete,
-            "Trash is empty",
-            "Deleted notes will appear here."
+            stringResource(R.string.home_trash_empty_title),
+            stringResource(R.string.home_trash_empty_body)
         )
 
         else -> Triple(
             Icons.AutoMirrored.Filled.Notes,
-            "A blank page awaits",
-            "Capture a thought, a list, or a plan. Everything stays on this device."
+            stringResource(R.string.home_blank_page_title),
+            stringResource(R.string.home_blank_page_body)
         )
     }
 
@@ -1379,8 +1435,8 @@ private fun ColumnScope.EmptyState(
             title = title,
             body = body,
             actionLabel = when {
-                showClearAction -> "Clear search & filters"
-                showCreateAction -> "Create a note"
+                showClearAction -> stringResource(R.string.home_clear_search_filters)
+                showCreateAction -> stringResource(R.string.home_create_note)
                 else -> null
             },
             onAction = when {
@@ -1409,6 +1465,7 @@ private fun NoteCard(
     var menuExpanded by remember { mutableStateOf(false) }
     val dateText = remember(note.updatedAt) { formatDate(note.updatedAt) }
     val interactionSource = remember { MutableInteractionSource() }
+    val noteOptionsDescription = stringResource(R.string.home_note_options_cd)
 
     val isPinned = note.isPinned && !isTrash
     val isFavorite = note.isFavorite && !isTrash
@@ -1452,7 +1509,7 @@ private fun NoteCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                val titleText = note.title.ifBlank { "Untitled note" }
+                val titleText = note.title.ifBlank { stringResource(R.string.common_untitled_note) }
                 val highlightedTitle = buildSearchHighlightedText(titleText, searchQuery)
                 Text(
                     text = highlightedTitle,
@@ -1470,7 +1527,7 @@ private fun NoteCard(
                 if (isPinned) {
                     Icon(
                         imageVector = Icons.Default.PushPin,
-                        contentDescription = "Pinned",
+                        contentDescription = stringResource(R.string.home_pinned_cd),
                         modifier = Modifier
                             .padding(top = 2.dp)
                             .size(15.dp),
@@ -1480,7 +1537,7 @@ private fun NoteCard(
                 if (isFavorite) {
                     Icon(
                         imageVector = Icons.Default.Favorite,
-                        contentDescription = "Favorite",
+                        contentDescription = stringResource(R.string.home_favorite_cd),
                         modifier = Modifier
                             .padding(top = 2.dp)
                             .size(15.dp),
@@ -1516,7 +1573,7 @@ private fun NoteCard(
                     if (note.isArchived && !isTrash) {
                         Icon(
                             imageVector = Icons.Default.Archive,
-                            contentDescription = "Archived",
+                            contentDescription = stringResource(R.string.home_archived_cd),
                             modifier = Modifier.size(12.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1530,7 +1587,7 @@ private fun NoteCard(
                     )
                     if (reminderTimestamp != null && !isTrash) {
                         val reminderText = remember(reminderTimestamp) {
-                            DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
+                            localizedDateTimeFormatter("MMMdHm")
                                 .format(
                                     Instant.ofEpochMilli(reminderTimestamp)
                                         .atZone(ZoneId.systemDefault())
@@ -1552,9 +1609,9 @@ private fun NoteCard(
                                 Icon(
                                     imageVector = Icons.Default.Alarm,
                                     contentDescription = if (isOverdue) {
-                                        "Overdue reminder"
+                                        stringResource(R.string.home_overdue_reminder_cd)
                                     } else {
-                                        "Reminder set"
+                                        stringResource(R.string.home_reminder_set_cd)
                                     },
                                     modifier = Modifier.size(11.dp),
                                     tint = if (isOverdue) {
@@ -1584,7 +1641,7 @@ private fun NoteCard(
                         onClick = { menuExpanded = true },
                         modifier = Modifier
                             .size(30.dp)
-                            .semantics { contentDescription = "Note options" }
+                            .semantics { contentDescription = noteOptionsDescription }
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
@@ -1600,7 +1657,7 @@ private fun NoteCard(
                     ) {
                         if (isTrash) {
                             DropdownMenuItem(
-                                text = { Text("Restore") },
+                                text = { Text(stringResource(R.string.home_restore)) },
                                 onClick = {
                                     menuExpanded = false
                                     onRestoreClick()
@@ -1612,7 +1669,7 @@ private fun NoteCard(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = "Delete permanently",
+                                        text = stringResource(R.string.home_delete_permanently),
                                         color = MaterialTheme.colorScheme.error
                                     )
                                 },
@@ -1630,7 +1687,13 @@ private fun NoteCard(
                             )
                         } else {
                             DropdownMenuItem(
-                                text = { Text(if (note.isPinned) "Unpin" else "Pin") },
+                                text = {
+                                        Text(
+                                            stringResource(
+                                                if (note.isPinned) R.string.home_unpin else R.string.home_pin
+                                            )
+                                        )
+                                    },
                                 onClick = {
                                     menuExpanded = false
                                     onPinClick()
@@ -1648,7 +1711,15 @@ private fun NoteCard(
                             )
                             DropdownMenuItem(
                                 text = {
-                                    Text(if (note.isFavorite) "Remove favorite" else "Favorite")
+                                    Text(
+                                        stringResource(
+                                            if (note.isFavorite) {
+                                                R.string.home_remove_favorite
+                                            } else {
+                                                R.string.home_favorite
+                                            }
+                                        )
+                                    )
                                 },
                                 onClick = {
                                     menuExpanded = false
@@ -1666,7 +1737,13 @@ private fun NoteCard(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(if (note.isArchived) "Unarchive" else "Archive") },
+                                text = {
+                                        Text(
+                                            stringResource(
+                                                if (note.isArchived) R.string.home_unarchive else R.string.home_archive
+                                            )
+                                        )
+                                    },
                                 onClick = {
                                     menuExpanded = false
                                     onArchiveClick()
@@ -1678,7 +1755,7 @@ private fun NoteCard(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = "Move to trash",
+                                        text = stringResource(R.string.home_move_to_trash),
                                         color = MaterialTheme.colorScheme.error
                                     )
                                 },
@@ -1705,13 +1782,14 @@ private fun NoteCard(
 private fun formatDate(timestamp: Long): String =
     Instant.ofEpochMilli(timestamp)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+        .format(localizedDateTimeFormatter("MMMdyyyy"))
 
+@Composable
 private fun formatActiveDateRange(start: Long?, end: Long?): String = when {
     start != null && end != null -> "${formatDate(start)} – ${formatDate(end)}"
-    start != null -> "from ${formatDate(start)}"
-    end != null -> "until ${formatDate(end)}"
-    else -> "any time"
+    start != null -> stringResource(R.string.filter_from, formatDate(start))
+    end != null -> stringResource(R.string.filter_until, formatDate(end))
+    else -> stringResource(R.string.filter_any_time)
 }
 
 @Composable
