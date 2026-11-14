@@ -94,9 +94,19 @@ fun CalendarScreen(
     val reminderTimeFormatter = remember(defaultLocale) { localizedDateTimeFormatter("hm", defaultLocale) }
 
     val month = uiState.selectedMonth
+    val weekFields = remember(defaultLocale) { java.time.temporal.WeekFields.of(defaultLocale) }
+    val firstDayOfWeek = remember(weekFields) { weekFields.firstDayOfWeek }
+    val daysOfWeek = remember(firstDayOfWeek) {
+        (0..6).map { firstDayOfWeek.plus(it.toLong()) }
+    }
+
     val firstDayOfMonth = remember(month) { month.atDay(1) }
     val daysInMonth = remember(month) { month.lengthOfMonth() }
-    val startDayOfWeek = remember(firstDayOfMonth) { firstDayOfMonth.dayOfWeek.value % 7 } // Sunday = 0
+    val startDayOfWeek = remember(firstDayOfMonth, firstDayOfWeek) {
+        val monthFirstDayValue = firstDayOfMonth.dayOfWeek.value
+        val firstDayOfWeekValue = firstDayOfWeek.value
+        (monthFirstDayValue - firstDayOfWeekValue + 7) % 7
+    }
 
     val calendarDays = remember(month, startDayOfWeek, daysInMonth) {
         val list = mutableListOf<LocalDate?>()
@@ -224,17 +234,6 @@ fun CalendarScreen(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                val daysOfWeek = remember {
-                    listOf(
-                        DayOfWeek.SUNDAY,
-                        DayOfWeek.MONDAY,
-                        DayOfWeek.TUESDAY,
-                        DayOfWeek.WEDNESDAY,
-                        DayOfWeek.THURSDAY,
-                        DayOfWeek.FRIDAY,
-                        DayOfWeek.SATURDAY
-                    )
-                }
                 daysOfWeek.forEach { dayOfWeek ->
                     val dayLabel = remember(dayOfWeek, defaultLocale) {
                         dayOfWeek.getDisplayName(TextStyle.NARROW, defaultLocale)

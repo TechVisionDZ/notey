@@ -37,7 +37,7 @@ class ReminderWorker(
         val database = NoteyDatabase.getInstance(applicationContext)
         val noteEntity = database.noteDao().getNoteById(noteId)
 
-        if (noteEntity == null || noteEntity.isDeleted || noteEntity.reminderTimestamp == null) {
+        if (noteEntity == null || noteEntity.isDeleted || noteEntity.isArchived || noteEntity.reminderTimestamp == null) {
             return@withContext Result.success()
         }
 
