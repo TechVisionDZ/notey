@@ -48,7 +48,7 @@ class BackupRepositoryImpl(
 
                 val manifest = BackupManifest(
                     version = 2,
-                    appVersion = "1.0",
+                    appVersion = com.techvisiondz.notey.BuildConfig.VERSION_NAME,
                     createdAt = System.currentTimeMillis(),
                     noteCount = notes.size,
                     folderCount = folders.size,
@@ -176,7 +176,7 @@ class BackupRepositoryImpl(
                             }
                             manifest = BackupManifest(
                                 version = version,
-                                appVersion = json.optString("appVersion", "1.0"),
+                                appVersion = json.optString("appVersion", com.techvisiondz.notey.BuildConfig.VERSION_NAME),
                                 createdAt = json.optLong("createdAt", System.currentTimeMillis()),
                                 noteCount = json.optInt("noteCount", 0),
                                 folderCount = json.optInt("folderCount", 0),
@@ -231,7 +231,7 @@ class BackupRepositoryImpl(
                             }
                             manifest = BackupManifest(
                                 version = version,
-                                appVersion = json.optString("appVersion", "1.0"),
+                                appVersion = json.optString("appVersion", com.techvisiondz.notey.BuildConfig.VERSION_NAME),
                                 createdAt = json.optLong("createdAt", System.currentTimeMillis()),
                                 noteCount = json.optInt("noteCount", 0),
                                 folderCount = json.optInt("folderCount", 0),
@@ -337,6 +337,61 @@ class BackupRepositoryImpl(
 
                 val attachmentsDir = File(context.filesDir, "attachments").apply { mkdirs() }
 
+                val processedNotes: List<NoteEntity>
+                val processedFolders: List<FolderEntity>
+                val processedTags: List<TagEntity>
+                val processedNoteTags: List<NoteTagCrossRef>
+
+                if (strategy == RestoreStrategy.MERGE) {
+                    val existingFolders = folderDao.getAllFolders()
+                    val existingTags = tagDao.getAllTags()
+
+                    val folderIdMap = mutableMapOf<String, String>()
+                    folders.forEach { backupFolder ->
+                        val match = existingFolders.find { it.id == backupFolder.id }
+                            ?: existingFolders.find { it.name.equals(backupFolder.name, ignoreCase = true) }
+                        if (match != null) {
+                            folderIdMap[backupFolder.id] = match.id
+                        } else {
+                            folderIdMap[backupFolder.id] = backupFolder.id
+                        }
+                    }
+
+                    val tagIdMap = mutableMapOf<String, String>()
+                    tags.forEach { backupTag ->
+                        val match = existingTags.find { it.id == backupTag.id }
+                            ?: existingTags.find { it.name.equals(backupTag.name, ignoreCase = true) }
+                        if (match != null) {
+                            tagIdMap[backupTag.id] = match.id
+                        } else {
+                            tagIdMap[backupTag.id] = backupTag.id
+                        }
+                    }
+
+                    processedNotes = notes.map { note ->
+                        note.copy(folderId = note.folderId?.let { folderIdMap[it] })
+                    }
+                    processedFolders = folders.map { folder ->
+                        folder.copy(id = folderIdMap[folder.id] ?: folder.id)
+                    }.distinctBy { it.id }
+                    processedTags = tags.map { tag ->
+                        tag.copy(id = tagIdMap[tag.id] ?: tag.id)
+                    }.distinctBy { it.id }
+                    processedNoteTags = noteTags.mapNotNull { nt ->
+                        val mappedTagId = tagIdMap[nt.tagId]
+                        if (mappedTagId != null) {
+                            NoteTagCrossRef(noteId = nt.noteId, tagId = mappedTagId)
+                        } else {
+                            null
+                        }
+                    }.distinct()
+                } else {
+                    processedNotes = notes
+                    processedFolders = folders
+                    processedTags = tags
+                    processedNoteTags = noteTags
+                }
+
                 database.withTransaction {
                     if (strategy == RestoreStrategy.REPLACE) {
                         noteDao.getAllNotes().forEach { note ->
@@ -352,11 +407,11 @@ class BackupRepositoryImpl(
                         tagDao.deleteAllTags()
                     }
 
-                    folders.forEach { folderDao.insert(it) }
-                    tags.forEach { tagDao.insert(it) }
-                    notes.forEach { noteDao.insertNote(it) }
-                    if (noteTags.isNotEmpty()) {
-                        tagDao.insertNoteTags(noteTags)
+                    processedFolders.forEach { folderDao.insert(it) }
+                    processedTags.forEach { tagDao.insert(it) }
+                    processedNotes.forEach { noteDao.insertNote(it) }
+                    if (processedNoteTags.isNotEmpty()) {
+                        tagDao.insertNoteTags(processedNoteTags)
                     }
                     attachments.forEach { att ->
                         val originalUriName = File(att.uri).name
@@ -375,7 +430,7 @@ class BackupRepositoryImpl(
                 }
 
                 val now = System.currentTimeMillis()
-                notes.forEach { note ->
+                processedNotes.forEach { note ->
                     if (note.reminderTimestamp != null && note.reminderTimestamp > now && !note.isDeleted && !note.isArchived) {
                         reminderScheduler.scheduleReminder(note.id, note.title, note.content, note.reminderTimestamp)
                     }

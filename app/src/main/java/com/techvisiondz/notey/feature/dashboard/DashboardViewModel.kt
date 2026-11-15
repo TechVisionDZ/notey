@@ -54,7 +54,11 @@ class DashboardViewModel(
     private fun calculateStats(notes: List<Note>) {
         val now = System.currentTimeMillis()
         val todayDate = LocalDate.now(zoneId)
-        val startOfWeekDate = todayDate.minusDays((todayDate.dayOfWeek.value % 7).toLong())
+        val firstDayOfWeek = java.time.temporal.WeekFields.of(Locale.getDefault()).firstDayOfWeek
+        var startOfWeekDate = todayDate
+        while (startOfWeekDate.dayOfWeek != firstDayOfWeek) {
+            startOfWeekDate = startOfWeekDate.minusDays(1)
+        }
 
         var activeCount = 0
         var todayCount = 0

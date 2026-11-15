@@ -10,6 +10,7 @@ import com.techvisiondz.notey.data.local.TagEntity
 import com.techvisiondz.notey.data.local.NoteTagCrossRef
 import com.techvisiondz.notey.data.local.AttachmentEntity
 import com.techvisiondz.notey.data.repository.BackupRepositoryImpl
+import com.techvisiondz.notey.data.repository.NoteRepositoryImpl
 import com.techvisiondz.notey.domain.model.RestoreStrategy
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -206,5 +207,120 @@ class BackupRepositoryTest {
         val restored = database.noteDao().getNoteById("reminder-note")
         assertNotNull(restored)
         assertEquals(futureTime, restored?.reminderTimestamp)
+    }
+
+    @Test
+    fun `merging same backup twice avoids duplicates and preserves relationships`() = runBlocking {
+        val folder = FolderEntity(id = "folder-1", name = "Work", createdAt = 100L)
+        val tag = TagEntity(id = "tag-1", name = "Important", createdAt = 100L)
+        val note = NoteEntity(
+            id = "note-1",
+            title = "Task",
+            content = "Do work",
+            createdAt = 100L,
+            updatedAt = 200L,
+            isPinned = false,
+            isArchived = false,
+            isFavorite = false,
+            isDeleted = false,
+            folderId = "folder-1"
+        )
+        val noteTag = NoteTagCrossRef(noteId = "note-1", tagId = "tag-1")
+
+        database.folderDao().insert(folder)
+        database.tagDao().insert(tag)
+        database.noteDao().insertNote(note)
+        database.tagDao().insertNoteTags(listOf(noteTag))
+
+        val outputStream = ByteArrayOutputStream()
+        backupRepository.exportBackup(outputStream)
+
+        // Merge twice
+        val inputStream1 = ByteArrayInputStream(outputStream.toByteArray())
+        val result1 = backupRepository.restoreBackup(inputStream1, RestoreStrategy.MERGE)
+        assertTrue(result1.isSuccess)
+
+        val inputStream2 = ByteArrayInputStream(outputStream.toByteArray())
+        val result2 = backupRepository.restoreBackup(inputStream2, RestoreStrategy.MERGE)
+        assertTrue(result2.isSuccess)
+
+        assertEquals(1, database.noteDao().getAllNotes().size)
+        assertEquals(1, database.folderDao().getAllFolders().size)
+        assertEquals(1, database.tagDao().getAllTags().size)
+        assertEquals(1, database.tagDao().getAllNoteTags().size)
+    }
+
+    @Test
+    fun `merge backup with existing folder and tag name conflicts reuses existing IDs`() = runBlocking {
+        database.folderDao().insert(FolderEntity(id = "existing-folder", name = "Work", createdAt = 50L))
+        database.tagDao().insert(TagEntity(id = "existing-tag", name = "Important", createdAt = 50L))
+
+        val folder = FolderEntity(id = "backup-folder", name = "Work", createdAt = 100L)
+        val tag = TagEntity(id = "backup-tag", name = "Important", createdAt = 100L)
+        val note = NoteEntity(
+            id = "note-1",
+            title = "Task",
+            content = "Do work",
+            createdAt = 100L,
+            updatedAt = 200L,
+            isPinned = false,
+            isArchived = false,
+            isFavorite = false,
+            isDeleted = false,
+            folderId = "backup-folder"
+        )
+        val noteTag = NoteTagCrossRef(noteId = "note-1", tagId = "backup-tag")
+
+        val db2 = Room.databaseBuilder(context, NoteyDatabase::class.java, "notey-backup-source.db")
+            .allowMainThreadQueries()
+            .build()
+        db2.folderDao().insert(folder)
+        db2.tagDao().insert(tag)
+        db2.noteDao().insertNote(note)
+        db2.tagDao().insertNoteTags(listOf(noteTag))
+
+        val repo2 = BackupRepositoryImpl(context, db2)
+        val outputStream = ByteArrayOutputStream()
+        repo2.exportBackup(outputStream)
+        db2.close()
+        context.deleteDatabase("notey-backup-source.db")
+
+        val inputStream = ByteArrayInputStream(outputStream.toByteArray())
+        val result = backupRepository.restoreBackup(inputStream, RestoreStrategy.MERGE)
+        assertTrue(result.isSuccess)
+
+        assertEquals(1, database.folderDao().getAllFolders().size)
+        assertEquals("existing-folder", database.folderDao().getAllFolders()[0].id)
+        assertEquals(1, database.tagDao().getAllTags().size)
+        assertEquals("existing-tag", database.tagDao().getAllTags()[0].id)
+
+        val restoredNote = database.noteDao().getNoteById("note-1")
+        assertNotNull(restoredNote)
+        assertEquals("existing-folder", restoredNote?.folderId)
+    }
+
+    @Test
+    fun `archived note reminders regression test`() = runBlocking {
+        val futureTime = System.currentTimeMillis() + 3600_000L
+        val note = NoteEntity(
+            id = "archived-reminder-note",
+            title = "Meeting",
+            content = "Prepare slides",
+            createdAt = 100L,
+            updatedAt = 200L,
+            isPinned = false,
+            isArchived = false,
+            isFavorite = false,
+            isDeleted = false,
+            reminderTimestamp = futureTime
+        )
+        database.noteDao().insertNote(note)
+
+        val noteRepo = NoteRepositoryImpl(database.noteDao())
+        noteRepo.setArchived("archived-reminder-note", true)
+
+        val archivedNote = database.noteDao().getNoteById("archived-reminder-note")
+        assertNotNull(archivedNote)
+        assertTrue(archivedNote!!.isArchived)
     }
 }

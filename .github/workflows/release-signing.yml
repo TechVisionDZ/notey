@@ -1,9 +1,10 @@
 name: Release Signing
 
-# Manual only: this workflow proves the release signing path works and uploads
-# a signed APK artifact. It never publishes a GitHub Release or a tag.
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
 
 jobs:
   signed-release:
@@ -11,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
 
     steps:
       - name: Checkout Repository
@@ -65,7 +66,7 @@ jobs:
         run: |
           KEYSTORE_PATH="$RUNNER_TEMP/notey-release.jks"
           if [ ! -f "$KEYSTORE_PATH" ]; then
-            echo "::error::Temporary keystore is missing at $KEYSTORE_PATH; the signing path was not applied."
+            echo "::error::Temporary keystore is missing at $RUNNER_TEMP/notey-release.jks; the signing path was not applied."
             exit 1
           fi
           APK="app/build/outputs/apk/release/app-release.apk"
@@ -80,12 +81,23 @@ jobs:
           fi
           "$APKSIGNER" verify --print-certs "$APK"
 
-      - name: Upload signed APK
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: notey-signed-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF#refs/tags/}"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          RELEASE_APK="Notey-${TAG_NAME}-release.apk"
+          cp "$APK_PATH" "$RELEASE_APK"
+          gh release upload "$TAG_NAME" "$RELEASE_APK" --clobber || gh release create "$TAG_NAME" "$RELEASE_APK" --title "Notey ${TAG_NAME}" --notes "Automated release for ${TAG_NAME}"
 
       - name: Remove temporary keystore
         if: always()

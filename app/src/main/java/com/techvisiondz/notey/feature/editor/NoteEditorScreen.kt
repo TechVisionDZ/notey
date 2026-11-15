@@ -599,19 +599,37 @@ fun NoteEditorScreen(
                     }
                 }
 
-                val textFieldValue = remember(uiState.content, uiState.contentSelection) {
-                    TextFieldValue(
-                        text = uiState.content,
-                        selection = TextRange(
-                            uiState.contentSelection.normalizedStart.coerceIn(0, uiState.content.length),
-                            uiState.contentSelection.normalizedEnd.coerceIn(0, uiState.content.length)
+                var textFieldValue by remember {
+                    mutableStateOf(
+                        TextFieldValue(
+                            text = uiState.content,
+                            selection = TextRange(
+                                uiState.contentSelection.normalizedStart.coerceIn(0, uiState.content.length),
+                                uiState.contentSelection.normalizedEnd.coerceIn(0, uiState.content.length)
+                            )
                         )
                     )
+                }
+
+                LaunchedEffect(uiState.content, uiState.contentSelection) {
+                    if (textFieldValue.text != uiState.content ||
+                        textFieldValue.selection.start != uiState.contentSelection.normalizedStart ||
+                        textFieldValue.selection.end != uiState.contentSelection.normalizedEnd
+                    ) {
+                        textFieldValue = TextFieldValue(
+                            text = uiState.content,
+                            selection = TextRange(
+                                uiState.contentSelection.normalizedStart.coerceIn(0, uiState.content.length),
+                                uiState.contentSelection.normalizedEnd.coerceIn(0, uiState.content.length)
+                            )
+                        )
+                    }
                 }
 
                 TextField(
                     value = textFieldValue,
                     onValueChange = { newValue ->
+                        textFieldValue = newValue
                         viewModel.onContentChange(newValue.text, newValue.selection.end)
                         viewModel.onSelectionChange(newValue.selection.start, newValue.selection.end)
                     },

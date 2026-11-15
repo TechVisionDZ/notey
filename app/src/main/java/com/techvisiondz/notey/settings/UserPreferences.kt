@@ -1,6 +1,7 @@
 package com.techvisiondz.notey.settings
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,9 +41,8 @@ enum class AppLanguage(val languageTag: String) {
 }
 
 /**
- * Small, synchronous preference store for the handful of user choices that are
- * needed before Compose starts (theme and language). Everything lives in a
- * private SharedPreferences file, consistent with the app's local-only design.
+ * Preference store for user choices (theme and language).
+ * Uses SharedPreferences KTX off the main thread.
  */
 class UserPreferences(context: Context) {
 
@@ -61,14 +61,13 @@ class UserPreferences(context: Context) {
 
     fun setTheme(theme: AppTheme) {
         if (_theme.value == theme) return
-        preferences.edit().putString(KEY_THEME, theme.storageValue).apply()
+        preferences.edit { putString(KEY_THEME, theme.storageValue) }
         _theme.value = theme
     }
 
     fun setLanguage(language: AppLanguage) {
         if (_language.value == language) return
-        // Commit synchronously: the activity is recreated immediately after.
-        preferences.edit().putString(KEY_LANGUAGE, language.languageTag).commit()
+        preferences.edit { putString(KEY_LANGUAGE, language.languageTag) }
         _language.value = language
     }
 

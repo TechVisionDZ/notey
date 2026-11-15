@@ -37,7 +37,7 @@ class ReminderWorker(
         val database = NoteyDatabase.getInstance(applicationContext)
         val noteEntity = database.noteDao().getNoteById(noteId)
 
-        if (noteEntity == null || noteEntity.isDeleted || noteEntity.reminderTimestamp == null) {
+        if (noteEntity == null || noteEntity.isDeleted || noteEntity.isArchived || noteEntity.reminderTimestamp == null) {
             return@withContext Result.success()
         }
 
@@ -64,16 +64,14 @@ class ReminderWorker(
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val channelId = "reminders_channel"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                localizedContext.getString(R.string.notifications_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = localizedContext.getString(R.string.notifications_channel_description)
-            }
-            notificationManager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            channelId,
+            localizedContext.getString(R.string.notifications_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = localizedContext.getString(R.string.notifications_channel_description)
         }
+        notificationManager.createNotificationChannel(channel)
 
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             putExtra("note_id", noteId)
@@ -88,7 +86,7 @@ class ReminderWorker(
         )
 
         val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

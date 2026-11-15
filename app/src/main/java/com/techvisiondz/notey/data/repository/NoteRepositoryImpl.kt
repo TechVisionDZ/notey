@@ -157,6 +157,8 @@ class NoteRepositoryImpl(
 
     override suspend fun setArchived(id: String, isArchived: Boolean) = withContext(ioDispatcher) {
         noteDao.setArchived(id = id, isArchived = isArchived, updatedAt = now())
+        noteDao.getNoteById(id)?.toDomain()?.let { syncReminder(it) }
+        Unit
     }
 
     override suspend fun clearTrash() = withContext(ioDispatcher) {

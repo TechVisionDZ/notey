@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun TonalIcon(
     icon: ImageVector,
-    contentDescription: String? = null,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     size: Dp = 44.dp,

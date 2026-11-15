@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Clean Glassmorphism Note Icon for System Splash Screen -->
+    <path
+        android:fillColor="#33000000"
+        android:pathData="M30,24 H72 L82,34 V86 H30 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,22 H70 L80,32 V84 H28 Z" />
+    <path
+        android:fillColor="#BAE6FD"
+        android:pathData="M70,22 L80,32 H70 Z" />
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M36,40 H64 V43 H36 Z" />
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M36,51 H72 V54 H36 Z" />
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M36,62 H60 V65 H36 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M36,73 H46 V76 H36 Z" />
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M63,70 L67,74 L75,66 L73,64 L67,70 L65,68 Z" />
+
+</vector>

@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.techvisiondz.notey.R
 import com.techvisiondz.notey.ui.components.TonalIcon
@@ -46,13 +47,17 @@ fun PermissionsScreen(onClose: () -> Unit) {
         ActivityResultContracts.RequestPermission()
     ) { manualTick++ }
 
+    val notificationsEnabled = remember(resumeTick, manualTick) {
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
     val permissionRequired = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val granted = remember(resumeTick, manualTick) {
+    val permissionGranted = remember(resumeTick, manualTick) {
         !permissionRequired || ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
     }
+    val granted = notificationsEnabled && permissionGranted
     val openFailedMessage = stringResource(R.string.permissions_open_failed)
 
     SettingsScaffold(
@@ -79,11 +84,12 @@ fun PermissionsScreen(onClose: () -> Unit) {
                 title = stringResource(R.string.permissions_notifications_title),
                 body = stringResource(R.string.permissions_notifications_why),
                 statusText = when {
-                    !permissionRequired -> stringResource(R.string.permissions_status_not_required)
-                    granted -> stringResource(R.string.permissions_status_granted)
-                    else -> stringResource(R.string.permissions_status_denied)
+                    !notificationsEnabled -> stringResource(R.string.permissions_status_denied)
+                    permissionRequired && !permissionGranted -> stringResource(R.string.permissions_status_denied)
+                    permissionRequired -> stringResource(R.string.permissions_status_granted)
+                    else -> stringResource(R.string.permissions_status_granted)
                 },
-                statusPositive = !permissionRequired || granted
+                statusPositive = notificationsEnabled && permissionGranted
             )
 
             if (!permissionRequired) {

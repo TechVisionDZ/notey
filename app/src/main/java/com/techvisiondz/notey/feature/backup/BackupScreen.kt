@@ -53,6 +53,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techvisiondz.notey.domain.model.RestoreStrategy
+import com.techvisiondz.notey.ui.localizedDateTimeFormatter
+import java.time.Instant
+import java.time.ZoneId
 import com.techvisiondz.notey.ui.components.TonalIcon
 import com.techvisiondz.notey.R
 import java.text.SimpleDateFormat
@@ -87,7 +90,8 @@ fun BackupScreen(
     }
 
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()) }
-    val displayDateFormat = remember { SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault()) }
+    val defaultLocale = remember { Locale.getDefault() }
+    val displayDateFormatter = remember(defaultLocale) { localizedDateTimeFormatter("MMMd yyyy HHmm", defaultLocale) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -284,8 +288,10 @@ fun BackupScreen(
     // Strategy Selection Dialog
     if (uiState.showStrategyDialog && uiState.pendingManifest != null) {
         val manifest = uiState.pendingManifest!!
-        val formattedDate = remember(manifest.createdAt) {
-            displayDateFormat.format(Date(manifest.createdAt))
+        val formattedDate = remember(manifest.createdAt, defaultLocale) {
+            Instant.ofEpochMilli(manifest.createdAt)
+                .atZone(ZoneId.systemDefault())
+                .format(displayDateFormatter)
         }
 
         AlertDialog(

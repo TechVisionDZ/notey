@@ -189,18 +189,19 @@ class NoteEditorViewModel(
             if (currentNoteId == null) {
                 currentNoteId = UUID.randomUUID().toString()
                 val state = _uiState.value
+                val placeholderNote = Note(
+                    id = currentNoteId,
+                    title = state.title,
+                    content = state.content,
+                    folderId = state.folderId,
+                    reminderTimestamp = state.reminderTimestamp
+                )
+                originalNote = placeholderNote
                 runCatching {
-                    useCases.saveNote(
-                        Note(
-                            id = currentNoteId,
-                            title = state.title,
-                            content = state.content,
-                            folderId = state.folderId,
-                            reminderTimestamp = state.reminderTimestamp
-                        )
-                    )
+                    useCases.saveNote(placeholderNote)
                 }
                 _uiState.update { it.copy(noteId = currentNoteId) }
+                observeNoteTags(currentNoteId)
                 observeNoteAttachments(currentNoteId)
             }
             runCatching {

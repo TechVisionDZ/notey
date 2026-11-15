@@ -17,7 +17,7 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): FolderEntity?
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(folder: FolderEntity)
 
     @Query("UPDATE folders SET name = :name WHERE id = :id")
