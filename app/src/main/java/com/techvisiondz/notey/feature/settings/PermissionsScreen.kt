@@ -50,9 +50,8 @@ fun PermissionsScreen(onClose: () -> Unit) {
     val notificationsEnabled = remember(resumeTick, manualTick) {
         NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
-    val permissionRequired = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val permissionGranted = remember(resumeTick, manualTick) {
-        !permissionRequired || ContextCompat.checkSelfPermission(
+        ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
@@ -85,21 +84,11 @@ fun PermissionsScreen(onClose: () -> Unit) {
                 body = stringResource(R.string.permissions_notifications_why),
                 statusText = when {
                     !notificationsEnabled -> stringResource(R.string.permissions_status_denied)
-                    permissionRequired && !permissionGranted -> stringResource(R.string.permissions_status_denied)
-                    permissionRequired -> stringResource(R.string.permissions_status_granted)
+                    !permissionGranted -> stringResource(R.string.permissions_status_denied)
                     else -> stringResource(R.string.permissions_status_granted)
                 },
                 statusPositive = notificationsEnabled && permissionGranted
             )
-
-            if (!permissionRequired) {
-                Text(
-                    text = stringResource(R.string.permissions_notifications_version_note),
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -123,7 +112,7 @@ fun PermissionsScreen(onClose: () -> Unit) {
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
-                if (permissionRequired && !granted) {
+                if (!granted) {
                     Button(
                         onClick = {
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

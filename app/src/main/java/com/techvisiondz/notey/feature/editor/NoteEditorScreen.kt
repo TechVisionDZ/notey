@@ -259,23 +259,17 @@ fun NoteEditorScreen(
                     }
                     IconButton(
                         onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                when {
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    ) == PackageManager.PERMISSION_GRANTED -> {
-                                        showDateTimePicker(context, uiState.reminderTimestamp) { timestamp ->
-                                            viewModel.setReminder(timestamp)
-                                        }
-                                    }
-                                    else -> {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            when {
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED -> {
+                                    showDateTimePicker(context, uiState.reminderTimestamp) { timestamp ->
+                                        viewModel.setReminder(timestamp)
                                     }
                                 }
-                            } else {
-                                showDateTimePicker(context, uiState.reminderTimestamp) { timestamp ->
-                                    viewModel.setReminder(timestamp)
+                                else -> {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             }
                         },

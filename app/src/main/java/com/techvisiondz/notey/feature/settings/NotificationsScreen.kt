@@ -50,9 +50,8 @@ fun NotificationsScreen(onClose: () -> Unit) {
     val notificationsEnabled = remember(resumeTick, manualTick) {
         NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
-    val permissionRequired = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val permissionGranted = remember(resumeTick, manualTick) {
-        !permissionRequired || ContextCompat.checkSelfPermission(
+        ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
@@ -129,9 +128,7 @@ fun NotificationsScreen(onClose: () -> Unit) {
             SettingsCard(
                 icon = Icons.Default.Notifications,
                 title = stringResource(R.string.permissions_notifications_title),
-                body = if (!permissionRequired) {
-                    stringResource(R.string.permissions_status_not_required)
-                } else if (permissionGranted) {
+                body = if (permissionGranted) {
                     stringResource(R.string.permissions_status_granted)
                 } else {
                     stringResource(R.string.permissions_status_denied)
@@ -157,7 +154,7 @@ fun NotificationsScreen(onClose: () -> Unit) {
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
-                if (permissionRequired && !permissionGranted) {
+                if (!permissionGranted) {
                     Button(
                         onClick = {
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
