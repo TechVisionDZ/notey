@@ -1,0 +1,18 @@
+Copyright © 2026 TECH VISION DZ. All Rights Reserved.
+Owned by Younes Meliani.
+
+PROPRIETARY & CONFIDENTIAL
+
+This software and associated documentation files (the "Notey Application") are proprietary to TECH VISION DZ, owned by Younes Meliani. All rights reserved.
+
+1. RESTRICTIONS
+   - Unauthorized copying, modification, distribution, public display, or commercial use of this software, via any medium, is strictly prohibited.
+   - The application is provided for personal, offline-first use as intended by the owners. No license is granted for modifying, reverse engineering, decompiling, or creating derivative works of the proprietary codebase without explicit prior written authorization from TECH VISION DZ.
+
+2. THIRD-PARTY COMPONENTS
+   - This repository may incorporate or depend on third-party open-source libraries, frameworks, and developer tools.
+   - Such third-party components remain subject to their respective licenses and copyright terms. Nothing in this proprietary license restricts, supersedes, or modifies the terms governing third-party software.
+   - See THIRD_PARTY_NOTICES.md for detailed attribution and license terms of external components incorporated into or used alongside this project.
+
+3. DISCLAIMER
+   - THIS SOFTWARE IS PROVIDED BY TECH VISION DZ "AS IS" AND "WITH ALL FAULTS," AND WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL TECH VISION DZ OR YOUNES MELIANI BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE USE OF THIS SOFTWARE.

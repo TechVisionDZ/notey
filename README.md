@@ -13,9 +13,9 @@ permission.
 
 <br />
 
-![Version](https://img.shields.io/badge/version-1.5-0284C7?style=flat-square)
-![Min SDK](https://img.shields.io/badge/Android-8.0%2B-22C55E?style=flat-square)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
+![Version](https://img.shields.io/badge/version-1.6-0284C7?style=flat-square)
+![Min SDK](https://img.shields.io/badge/Android-16%2B%20%2F%20API%2036-22C55E?style=flat-square)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Compose](https://img.shields.io/badge/Jetpack-Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![Offline](https://img.shields.io/badge/offline--first-yes-0EA5E9?style=flat-square)
 ![No Internet Permission](https://img.shields.io/badge/internet%20permission-not%20requested-1C5B4F?style=flat-square)
