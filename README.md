@@ -20,8 +20,8 @@ permission.
 ![Offline](https://img.shields.io/badge/offline--first-yes-0EA5E9?style=flat-square)
 ![No Internet Permission](https://img.shields.io/badge/internet%20permission-not%20requested-1C5B4F?style=flat-square)
 
-[![Android CI](https://github.com/nnou64396/notey/actions/workflows/android.yml/badge.svg)](https://github.com/nnou64396/notey/actions/workflows/android.yml)
-[![Latest Release](https://img.shields.io/github/v/release/nnou64396/notey?style=flat-square&label=release&color=0284C7)](https://github.com/nnou64396/notey/releases/latest)
+[![Android CI](https://github.com/TechVisionDZ/notey/actions/workflows/android.yml/badge.svg)](https://github.com/TechVisionDZ/notey/actions/workflows/android.yml)
+[![Latest Release](https://img.shields.io/github/v/release/TechVisionDZ/notey?style=flat-square&label=release&color=0284C7)](https://github.com/TechVisionDZ/notey/releases/latest)
 
 [Download](#installation) · [Features](#features) · [Privacy](#privacy--security) · [Backup](#backup--restore) · [Development](#development)
 
@@ -235,7 +235,7 @@ Notey installs and runs fully on de-Googled and AOSP-based devices.
 
 Notey is distributed as a signed APK through GitHub Releases.
 
-1. Open the [latest release](https://github.com/nnou64396/notey/releases/latest).
+1. Open the [latest release](https://github.com/TechVisionDZ/notey/releases/latest).
 2. Download the APK asset (for example `Notey-v1.5-release.apk`).
 3. Open the file on your device and allow installation from that source when
    Android prompts you.
@@ -342,7 +342,7 @@ No cloud SDKs, HTTP clients or analytics libraries are included.
 ### Clone and build
 
 ```bash
-git clone https://github.com/nnou64396/notey.git
+git clone https://github.com/TechVisionDZ/notey.git
 cd notey
 ```
 
@@ -418,8 +418,8 @@ app/src/main/java/com/techvisiondz/notey/
 | Minimum SDK | 26 (Android 8.0) |
 | Signature | Release-signed APK |
 | Developer | Tech Vision DZ |
-| Repository | https://github.com/nnou64396/notey |
-| Issues | https://github.com/nnou64396/notey/issues |
+| Repository | https://github.com/TechVisionDZ/notey |
+| Issues | https://github.com/TechVisionDZ/notey/issues |
 
 ---
 
@@ -463,6 +463,6 @@ Write something down. It stays with you.
 
 <br />
 
-<sub>Made by <strong>Tech Vision DZ</strong> · <a href="https://github.com/nnou64396/notey/releases/latest">Download Notey 1.5</a></sub>
+<sub>Made by <strong>Tech Vision DZ</strong> · <a href="https://github.com/TechVisionDZ/notey/releases/latest">Download Notey 1.5</a></sub>
 
 </div>
