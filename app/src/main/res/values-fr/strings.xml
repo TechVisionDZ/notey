@@ -340,7 +340,7 @@
     <string name="theme_dark">Sombre</string>
     <string name="theme_system">Système</string>
     <string name="theme_light_desc">Papier chaleureux</string>
-    <string name="theme_dark_desc">Encre profonde</string>
+    <string name="theme_dark_desc">Nuit ambrée</string>
     <string name="theme_system_desc">Suivre l\'appareil</string>
     <string name="language_title">Choisir la langue</string>
     <string name="language_message">L\'interface change immédiatement. Vos notes ne sont jamais modifiées.</string>

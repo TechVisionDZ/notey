@@ -8,91 +8,102 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 /*
- * Branded schemes with explicit surface-container tones. Dynamic colour is
- * available as an opt-in for integrators, but Notey ships with its own
- * identity so the app feels the same on every device.
+ * Notey 2.0 theme.
+ *
+ * Every surface is an explicit container tone so layered cards, sheets and
+ * glass panels keep their depth in both light and dark mode. Dynamic colour
+ * stays opt-in: the brand must look the same on every device.
  */
 private val LightColorScheme = lightColorScheme(
-    primary = Evergreen,
-    onPrimary = OnEvergreen,
-    primaryContainer = Mint,
-    onPrimaryContainer = OnMint,
-    secondary = Bronze,
-    onSecondary = OnBronze,
-    secondaryContainer = Sand,
-    onSecondaryContainer = OnSand,
+    primary = Ember,
+    onPrimary = OnEmber,
+    primaryContainer = ApricotMist,
+    onPrimaryContainer = OnApricotMist,
+    secondary = WarmGraphite,
+    onSecondary = OnWarmGraphite,
+    secondaryContainer = Linen,
+    onSecondaryContainer = OnLinen,
     tertiary = Terracotta,
     onTertiary = OnTerracotta,
-    tertiaryContainer = Clay,
-    onTertiaryContainer = OnClay,
-    background = Paper,
+    tertiaryContainer = Peach,
+    onTertiaryContainer = OnPeach,
+    background = Cream,
     onBackground = Ink,
-    surface = Paper,
+    surface = Cream,
     onSurface = Ink,
-    surfaceVariant = Parchment,
+    surfaceVariant = Veil,
     onSurfaceVariant = WarmMuted,
-    surfaceTint = Evergreen,
-    surfaceContainerLowest = PaperWhite,
-    surfaceContainerLow = CardPaper,
-    surfaceContainer = Parchment,
-    surfaceContainerHigh = ParchmentHigh,
-    surfaceContainerHighest = ParchmentHighest,
+    surfaceTint = Ember,
+    surfaceContainerLowest = PureWhite,
+    surfaceContainerLow = Paper,
+    surfaceContainer = Veil,
+    surfaceContainerHigh = VeilHigh,
+    surfaceContainerHighest = VeilHighest,
     outline = WarmOutline,
-    outlineVariant = WarmOutlineVariant,
+    outlineVariant = Hairline,
     error = LightError,
     onError = LightOnError,
     errorContainer = LightErrorContainer,
     onErrorContainer = LightOnErrorContainer,
     inverseSurface = Ink,
-    inverseOnSurface = Paper,
-    inversePrimary = MintBright,
-    scrim = androidx.compose.ui.graphics.Color.Black
+    inverseOnSurface = Cream,
+    inversePrimary = AmberGlow,
+    scrim = Color.Black
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = MintBright,
-    onPrimary = OnMintBright,
-    primaryContainer = DeepPine,
-    onPrimaryContainer = OnDeepPine,
+    primary = AmberGlow,
+    onPrimary = OnAmberGlow,
+    primaryContainer = DeepEmber,
+    onPrimaryContainer = OnDeepEmber,
     secondary = SandBright,
     onSecondary = OnSandBright,
-    secondaryContainer = BronzeDark,
-    onSecondaryContainer = OnBronzeDark,
-    tertiary = ClayBright,
-    onTertiary = OnClayBright,
-    tertiaryContainer = TerracottaDark,
-    onTertiaryContainer = OnTerracottaDark,
-    background = Charcoal,
-    onBackground = OnCharcoal,
+    secondaryContainer = StoneBrown,
+    onSecondaryContainer = OnStoneBrown,
+    tertiary = CoralBright,
+    onTertiary = OnCoralBright,
+    tertiaryContainer = BrickDark,
+    onTertiaryContainer = OnBrickDark,
+    background = Midnight,
+    onBackground = OnMidnight,
     surface = DarkSurface,
-    onSurface = OnCharcoal,
-    surfaceVariant = DarkParchment,
+    onSurface = OnMidnight,
+    surfaceVariant = DarkVeil,
     onSurfaceVariant = DarkMuted,
-    surfaceTint = MintBright,
-    surfaceContainerLowest = Charcoal,
+    surfaceTint = AmberGlow,
+    surfaceContainerLowest = Midnight,
     surfaceContainerLow = DarkCard,
-    surfaceContainer = DarkParchment,
-    surfaceContainerHigh = DarkParchmentHigh,
-    surfaceContainerHighest = DarkParchmentHighest,
+    surfaceContainer = DarkVeil,
+    surfaceContainerHigh = DarkVeilHigh,
+    surfaceContainerHighest = DarkVeilHighest,
     outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
+    outlineVariant = DarkHairline,
     error = DarkError,
     onError = DarkOnError,
     errorContainer = DarkErrorContainer,
     onErrorContainer = DarkOnErrorContainer,
-    inverseSurface = OnCharcoal,
-    inverseOnSurface = Charcoal,
-    inversePrimary = Evergreen,
-    scrim = androidx.compose.ui.graphics.Color.Black
+    inverseSurface = OnMidnight,
+    inverseOnSurface = Midnight,
+    inversePrimary = Ember,
+    scrim = Color.Black
 )
+
+/** Brand tokens that Material 3 has no slot for (gradients, glow, glass). */
+val LocalNoteyBrand = staticCompositionLocalOf { LightBrandPalette }
+
+/** True when the current theme is dark; used by glass and glow components. */
+val LocalNoteyDark = staticCompositionLocalOf { false }
 
 @Composable
 fun NoteyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic colour is opt-in; Notey keeps its brand palette by default.
+    // Dynamic colour is opt-in; Notey keeps its sunrise palette by default.
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -106,10 +117,15 @@ fun NoteyTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = NoteyTypography,
-        shapes = NoteyShapes,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalNoteyBrand provides if (darkTheme) DarkBrandPalette else LightBrandPalette,
+        LocalNoteyDark provides darkTheme
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = NoteyTypography,
+            shapes = NoteyShapes,
+            content = content
+        )
+    }
 }

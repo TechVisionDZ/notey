@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techvisiondz.notey.di.AppContainer
+import com.techvisiondz.notey.ui.components.NoteyBackdrop
 import com.techvisiondz.notey.feature.backup.BackupScreen
 import com.techvisiondz.notey.feature.backup.BackupViewModel
 import com.techvisiondz.notey.feature.calendar.CalendarScreen
@@ -121,6 +122,7 @@ fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
         }
     }
 
+    NoteyBackdrop {
     AnimatedContent(
         targetState = destination,
         transitionSpec = {
@@ -226,5 +228,6 @@ fun NoteyApp(container: AppContainer, initialNoteId: String? = null) {
                 )
             }
         }
+    }
     }
 }

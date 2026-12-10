@@ -345,7 +345,7 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_system">System</string>
     <string name="theme_light_desc">Warm paper</string>
-    <string name="theme_dark_desc">Evergreen ink</string>
+    <string name="theme_dark_desc">Amber at night</string>
     <string name="theme_system_desc">Follow device</string>
     <string name="language_title">Choose language</string>
     <string name="language_message">The interface changes immediately. Your notes are never modified.</string>

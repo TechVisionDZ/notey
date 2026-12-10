@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!--
+        In-app Notey 2.0 brand mark: the official sunrise tile (amber to
+        coral) carrying the cream page and the white N. One drawable keeps
+        every in-app placement identical to the launcher icon.
+    -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.86"
+        android:scaleY="0.86"
+        android:translateX="7.6"
+        android:translateY="7.6">
+
+        <!-- Sunrise tile -->
+        <path android:pathData="M24,4 H84 A20,20 0 0 1 104,24 V84 A20,20 0 0 1 84,104 H24 A20,20 0 0 1 4,84 V24 A20,20 0 0 1 24,4 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="12"
+                    android:startY="6"
+                    android:endX="98"
+                    android:endY="102">
+                    <item android:offset="0" android:color="#FFFFD65C" />
+                    <item android:offset="0.45" android:color="#FFFFA132" />
+                    <item android:offset="0.82" android:color="#FFF2691C" />
+                    <item android:offset="1" android:color="#FFE2491C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Page shadow -->
+        <path
+            android:fillColor="#2E7A2E0C"
+            android:pathData="M43,33 H67 L78,44 V70 A8,8 0 0 1 70,78 H43 A8,8 0 0 1 35,70 V41 A8,8 0 0 1 43,33 Z" />
+
+        <!-- Cream page with a cut corner -->
+        <path android:pathData="M42,31 H67 L78,42 V69 A9,9 0 0 1 69,78 H42 A9,9 0 0 1 33,69 V40 A9,9 0 0 1 42,31 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="33"
+                    android:startY="31"
+                    android:endX="76"
+                    android:endY="78">
+                    <item android:offset="0" android:color="#FFFFFDF8" />
+                    <item android:offset="0.6" android:color="#FFFBEFDD" />
+                    <item android:offset="1" android:color="#FFF4DFC6" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Folded corner -->
+        <path
+            android:fillColor="#33C98A4B"
+            android:pathData="M67,32 L77,42 H71 A4,4 0 0 1 67,38 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M67,31 L77,41 H72 A5,5 0 0 1 67,36 Z" />
+
+        <!-- The white N -->
+        <path
+            android:pathData="M46,68 V45 L63,68 V45"
+            android:strokeColor="#26A9713C"
+            android:strokeWidth="6.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M46,68 V45 L63,68 V45"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+    </group>
+</vector>

@@ -2,7 +2,7 @@
 
 <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="112" alt="Notey app icon" />
 
-# Notey
+# Notey 2.0
 
 **A quiet place for your notes — offline, local, and entirely yours.**
 
@@ -13,19 +13,41 @@ permission.
 
 <br />
 
-![Version](https://img.shields.io/badge/version-1.6-0284C7?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.0.0-F0921F?style=flat-square)
 ![Min SDK](https://img.shields.io/badge/Android-16%2B%20%2F%20API%2036-22C55E?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Compose](https://img.shields.io/badge/Jetpack-Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
-![Offline](https://img.shields.io/badge/offline--first-yes-0EA5E9?style=flat-square)
-![No Internet Permission](https://img.shields.io/badge/internet%20permission-not%20requested-1C5B4F?style=flat-square)
+![Offline](https://img.shields.io/badge/offline--first-yes-F0921F?style=flat-square)
+![No Internet Permission](https://img.shields.io/badge/internet%20permission-not%20requested-E2491C?style=flat-square)
 
 [![Android CI](https://github.com/TechVisionDZ/notey/actions/workflows/android.yml/badge.svg)](https://github.com/TechVisionDZ/notey/actions/workflows/android.yml)
-[![Latest Release](https://img.shields.io/github/v/release/TechVisionDZ/notey?style=flat-square&label=release&color=0284C7)](https://github.com/TechVisionDZ/notey/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/TechVisionDZ/notey?style=flat-square&label=release&color=F0921F)](https://github.com/TechVisionDZ/notey/releases/latest)
 
-[Download](#installation) · [Features](#features) · [Privacy](#privacy--security) · [Backup](#backup--restore) · [Development](#development)
+[Download](#installation) · [What's new](#whats-new-in-notey-20) · [Features](#features) · [Privacy](#privacy--security) · [Backup](#backup--restore) · [Development](#development)
 
 </div>
+
+---
+
+## What's new in Notey 2.0
+
+Notey 2.0 is a complete redesign, not a repaint. The app now carries one
+identity — **Sunlit Paper** — built around the new official logo: a sunrise
+gradient tile in amber and coral, holding a cream page and a white **N**.
+
+- **New design language.** Layered paper surfaces, frosted glass panels,
+  soft sunrise light in the background, and continuous rounded corners.
+- **New colour system.** Amber, coral and cream in light mode; warm graphite
+  lit by a low amber lamp in dark mode. Both themes were designed together.
+- **New typography.** One calm geometric sans with a tight, confident title
+  scale, tuned for English, Arabic, French and Russian.
+- **New navigation surfaces.** A large-title home header, a rebuilt drawer,
+  rebuilt sheets, dialogs and empty states.
+- **New app icon, splash screen and notification mark**, all drawn from the
+  official logo.
+- **Everything that worked still works.** Notes, folders, tags, attachments,
+  reminders, search, calendar, dashboard and backup are unchanged in
+  behaviour, and the existing database upgrades in place.
 
 ---
 
@@ -117,6 +139,19 @@ Notey is developed by **Tech Vision DZ**.
   independently of the system language, with right-to-left layout support.
 
 ---
+
+## Design
+
+The Notey 2.0 identity is called **Sunlit Paper**.
+
+| Element | Direction |
+|---|---|
+| Logo | Sunrise tile (gold to coral) with a cream folded page and a white N |
+| Light theme | Warm paper, apricot glass, ink text |
+| Dark theme | Warm graphite, deep ember glass, amber light |
+| Type | One geometric sans; heavy tight titles, open reading text |
+| Shape | Continuous rounded corners, squircle icon badges |
+| Motion | Short, soft slides that follow the reading direction, including RTL |
 
 ## Screenshots
 
@@ -220,7 +255,7 @@ locale.
 
 | Requirement | Value |
 |---|---|
-| Minimum Android version | **Android 8.0** (API 26) |
+| Minimum Android version | **Android 16** (API 36) |
 | Target SDK | 37 |
 | Compile SDK | 37 |
 | Google Play Services | Not required |
@@ -236,7 +271,7 @@ Notey installs and runs fully on de-Googled and AOSP-based devices.
 Notey is distributed as a signed APK through GitHub Releases.
 
 1. Open the [latest release](https://github.com/TechVisionDZ/notey/releases/latest).
-2. Download the APK asset (for example `Notey-v1.5-release.apk`).
+2. Download the APK asset (for example `Notey-v2.0.0-release.apk`).
 3. Open the file on your device and allow installation from that source when
    Android prompts you.
 4. Launch Notey.
@@ -310,7 +345,7 @@ automatically.
 
 | Layer | Choice |
 |---|---|
-| Language | Kotlin 2.0.21 |
+| Language | Kotlin 2.2.10 |
 | UI | Jetpack Compose with Material 3 |
 | Design system | Compose BOM 2026.02.01, Material Icons Extended |
 | Architecture | Layered: `domain` (models, repositories, use cases) → `data` (Room, repositories) → `feature` (Compose screens + ViewModels) |
@@ -320,7 +355,7 @@ automatically.
 | Async | Kotlin Coroutines and Flow |
 | Navigation | Single-activity Compose state machine with animated transitions |
 | Serialization | `org.json` for the backup manifest and payload |
-| Build | Gradle 9.9.0, Android Gradle Plugin 9.5.1 |
+| Build | Gradle 9.9.0, Android Gradle Plugin 9.5.3 |
 | Testing | JUnit 4, Robolectric 4.17, `kotlinx-coroutines-test`, Room testing |
 | CI | GitHub Actions — lint, unit tests, debug build, signed release |
 
@@ -413,9 +448,9 @@ app/src/main/java/com/techvisiondz/notey/
 |---|---|
 | App name | Notey |
 | Package | `com.techvisiondz.notey` |
-| Version | 1.5 |
-| Version code | 6 |
-| Minimum SDK | 26 (Android 8.0) |
+| Version | 2.0.0 |
+| Version code | 8 |
+| Minimum SDK | 36 (Android 16) |
 | Signature | Release-signed APK |
 | Developer | Tech Vision DZ |
 | Repository | https://github.com/TechVisionDZ/notey |
@@ -463,6 +498,6 @@ Write something down. It stays with you.
 
 <br />
 
-<sub>Made by <strong>Tech Vision DZ</strong> · <a href="https://github.com/TechVisionDZ/notey/releases/latest">Download Notey 1.5</a></sub>
+<sub>Made by <strong>Tech Vision DZ</strong> · <a href="https://github.com/TechVisionDZ/notey/releases/latest">Download Notey 2.0</a></sub>
 
 </div>

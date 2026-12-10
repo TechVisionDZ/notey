@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notey 2.0 sunrise amber, used by the system splash screen. -->
+    <color name="splash_background">#F0921F</color>
+</resources>

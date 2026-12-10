@@ -1,7 +1,9 @@
 package com.techvisiondz.notey.feature.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,6 +45,7 @@ import com.techvisiondz.notey.settings.AppLanguage
 import com.techvisiondz.notey.settings.AppTheme
 import com.techvisiondz.notey.settings.UserPreferences
 import com.techvisiondz.notey.ui.components.BrandMark
+import com.techvisiondz.notey.ui.components.sunriseBrush
 import com.techvisiondz.notey.ui.components.TonalIcon
 
 @Composable
@@ -166,10 +171,11 @@ fun SettingsScreen(
 
 @Composable
 private fun HeroCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(sunriseBrush())
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
@@ -182,12 +188,12 @@ private fun HeroCard() {
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = Color.White
                 )
                 Text(
                     text = stringResource(R.string.settings_subtitle),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                    color = Color.White.copy(alpha = 0.88f)
                 )
             }
         }

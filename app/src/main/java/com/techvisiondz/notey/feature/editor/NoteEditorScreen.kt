@@ -208,6 +208,7 @@ fun NoteEditorScreen(
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -309,7 +310,7 @@ fun NoteEditorScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
                 )
             )
         },
@@ -378,7 +379,11 @@ fun NoteEditorScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                    color = com.techvisiondz.notey.ui.theme.LocalNoteyBrand.current.glassFill,
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.8.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    )
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),

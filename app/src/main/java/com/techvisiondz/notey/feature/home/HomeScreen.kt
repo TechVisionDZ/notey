@@ -120,8 +120,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
+import com.techvisiondz.notey.ui.components.sunriseBrush
+import com.techvisiondz.notey.ui.theme.LocalNoteyBrand
+import com.techvisiondz.notey.ui.theme.SunriseEmber
 import com.techvisiondz.notey.domain.model.Folder
 import com.techvisiondz.notey.domain.model.AttachmentType
 import com.techvisiondz.notey.domain.model.Note
@@ -238,58 +245,72 @@ fun HomeScreen(
         }
     ) {
         Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = stringResource(R.string.home_nav_open)
-                            )
-                        }
-                    },
-                    title = {
-                        Column {
-                            Text(
-                                text = localizedTitle,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = localizedSubtitle,
-                                style = MaterialTheme.typography.labelMedium,
-                                letterSpacing = 0.8.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    actions = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 10.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GlassIconButton(
+                            icon = Icons.Default.Menu,
+                            contentDescription = stringResource(R.string.home_nav_open),
+                            onClick = { scope.launch { drawerState.open() } }
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
                         if (uiState.hasActiveFilters) {
-                            IconButton(onClick = viewModel::clearFilters) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterAltOff,
-                                    contentDescription = stringResource(R.string.home_clear_search_filters_cd)
-                                )
-                            }
+                            GlassIconButton(
+                                icon = Icons.Default.FilterAltOff,
+                                contentDescription = stringResource(R.string.home_clear_search_filters_cd),
+                                onClick = viewModel::clearFilters
+                            )
                         }
                         if (uiState.isTrash && uiState.notes.isNotEmpty()) {
-                            IconButton(onClick = { showEmptyTrashDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.home_empty_trash_cd)
-                                )
-                            }
+                            GlassIconButton(
+                                icon = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.home_empty_trash_cd),
+                                onClick = { showEmptyTrashDialog = true }
+                            )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
-                    )
-                )
+                        BrandMark(size = 38.dp)
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = localizedTitle,
+                            style = MaterialTheme.typography.displaySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = localizedSubtitle.uppercase(LocalConfiguration.current.locales[0]),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
+                Box(
+                    modifier = Modifier
+                        .shadow(
+                            elevation = 16.dp,
+                            shape = CircleShape,
+                            ambientColor = SunriseEmber.copy(alpha = 0.45f),
+                            spotColor = SunriseEmber.copy(alpha = 0.55f)
+                        )
+                        .clip(CircleShape)
+                        .background(sunriseBrush())
+                ) {
                 ExtendedFloatingActionButton(
                     onClick = onCreateNote,
                     modifier = Modifier.semantics {
@@ -308,13 +329,14 @@ fun HomeScreen(
                         )
                     },
                     shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = androidx.compose.ui.graphics.Color.White,
                     elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 6.dp,
-                        pressedElevation = 2.dp
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp
                     )
                 )
+                }
             }
         ) { innerPadding ->
             Column(
@@ -365,9 +387,9 @@ fun HomeScreen(
                         shape = CircleShape,
                         textStyle = MaterialTheme.typography.bodyMedium,
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedContainerColor = LocalNoteyBrand.current.glassFill,
+                            unfocusedContainerColor = LocalNoteyBrand.current.glassFill,
+                            disabledContainerColor = LocalNoteyBrand.current.glassFill,
                             focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -379,8 +401,8 @@ fun HomeScreen(
                         onClick = { showFilterSheet = true },
                         modifier = Modifier.size(52.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            containerColor = LocalNoteyBrand.current.glassFill,
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
                         BadgedBox(
@@ -681,6 +703,32 @@ fun HomeScreen(
 }
 
 @Composable
+private fun GlassIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = LocalNoteyBrand.current.glassFill,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Box(
+            modifier = Modifier.size(42.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
 private fun HomeDrawer(
     uiState: HomeUiState,
     onSectionSelected: (NoteFilter) -> Unit,
@@ -697,8 +745,8 @@ private fun HomeDrawer(
         uiState.selectedTagId != null
 
     ModalDrawerSheet(
-        drawerContainerColor = MaterialTheme.colorScheme.surface,
-        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        drawerShape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp)
     ) {
         Column(
             modifier = Modifier
@@ -928,9 +976,9 @@ private fun DrawerDestination(
         modifier = Modifier.padding(horizontal = 12.dp),
         shape = MaterialTheme.shapes.medium,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
             unselectedContainerColor = MaterialTheme.colorScheme.surface,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurface
@@ -1476,12 +1524,12 @@ private fun NoteCard(
     val containerColor = when {
         isTrash -> MaterialTheme.colorScheme.surfaceContainer
         note.isArchived -> MaterialTheme.colorScheme.surfaceContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> LocalNoteyBrand.current.glassFill
     }
     val border = if (isPinned) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+        BorderStroke(1.2.dp, SunriseEmber.copy(alpha = 0.55f))
     } else {
-        null
+        BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 
     Card(

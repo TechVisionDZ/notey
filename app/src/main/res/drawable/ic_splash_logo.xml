@@ -1,34 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Clean Glassmorphism Note Icon for System Splash Screen -->
-    <path
-        android:fillColor="#33000000"
-        android:pathData="M30,24 H72 L82,34 V86 H30 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M28,22 H70 L80,32 V84 H28 Z" />
-    <path
-        android:fillColor="#BAE6FD"
-        android:pathData="M70,22 L80,32 H70 Z" />
-    <path
-        android:fillColor="#0284C7"
-        android:pathData="M36,40 H64 V43 H36 Z" />
-    <path
-        android:fillColor="#0284C7"
-        android:pathData="M36,51 H72 V54 H36 Z" />
-    <path
-        android:fillColor="#0284C7"
-        android:pathData="M36,62 H60 V65 H36 Z" />
-    <path
-        android:fillColor="#38BDF8"
-        android:pathData="M36,73 H46 V76 H36 Z" />
-    <path
-        android:fillColor="#0284C7"
-        android:pathData="M63,70 L67,74 L75,66 L73,64 L67,70 L65,68 Z" />
+    <!--
+        Splash screen mark — the cream page and white N that sit on the
+        sunrise tile. It is drawn on the system's amber splash background,
+        inside the 66dp zone the platform guarantees to show.
+    -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.78"
+        android:scaleY="0.78"
+        android:translateX="11.9"
+        android:translateY="11.9">
 
+        <path
+            android:fillColor="#337A2E0C"
+            android:pathData="M41,31 H67 L80,44 V72 A9,9 0 0 1 71,81 H41 A9,9 0 0 1 32,72 V40 A9,9 0 0 1 41,31 Z" />
+
+        <path android:pathData="M40,29 H67 L80,42 V70 A10,10 0 0 1 70,80 H40 A10,10 0 0 1 30,70 V39 A10,10 0 0 1 40,29 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="30"
+                    android:startY="29"
+                    android:endX="78"
+                    android:endY="80">
+                    <item android:offset="0" android:color="#FFFFFCF6" />
+                    <item android:offset="0.55" android:color="#FFFBEFDD" />
+                    <item android:offset="1" android:color="#FFF4DFC6" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <path
+            android:fillColor="#33C98A4B"
+            android:pathData="M67,30 L79,42 H72 A5,5 0 0 1 67,37 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M67,29 L79,41 H73 A6,6 0 0 1 67,35 Z" />
+
+        <path
+            android:pathData="M45,70 V42 L63,70 V42"
+            android:strokeColor="#26A9713C"
+            android:strokeWidth="7.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M45,70 V42 L63,70 V42"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="6.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+    </group>
 </vector>

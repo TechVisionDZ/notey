@@ -5,13 +5,16 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /*
- * Soft, tactile corners. Cards and sheets feel like paper stock; small
- * controls stay precise.
+ * Rounded, continuous-feeling corners. Large surfaces (cards, sheets, glass
+ * panels) are generous; small controls stay precise enough to tap.
  */
 val NoteyShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(9.dp),
+    small = RoundedCornerShape(13.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(25.dp),
+    extraLarge = RoundedCornerShape(34.dp)
 )
+
+/** iOS-style "squircle" used by icon badges and the brand mark. */
+val SquircleShape = RoundedCornerShape(percent = 34)
